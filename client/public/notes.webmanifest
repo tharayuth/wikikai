@@ -1,0 +1,14 @@
+{
+  "name": "WikiKai Notes",
+  "short_name": "WikiKai Notes",
+  "description": "Notes, calendar and tasks of your WikiKai projects",
+  "start_url": "/notes",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/favicon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/favicon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -9,6 +9,7 @@ import { Topbar } from "./components/Topbar";
 import { Sidebar } from "./components/Sidebar";
 import { Viewer } from "./components/Viewer";
 import { ProjectView } from "./components/ProjectView";
+import { NotesApp } from "./components/NotesApp";
 import { LoginPage } from "./components/LoginPage";
 import { HelpModal } from "./components/HelpModal";
 import { ActivityLogModal } from "./components/ActivityLogModal";
@@ -116,7 +117,7 @@ export function App() {
   const [searchText, setSearchText] = useState("");
   const authMe = useGetAuthMeQuery();
   useServerEvents();
-  useDocumentTitle(location.kid, location.pid);
+  useDocumentTitle(location.kid, location.pid, location.notesApp ? "WikiKai Notes" : undefined);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -169,6 +170,15 @@ export function App() {
   }
   if (authMe.data?.auth_enabled && !authMe.data.user) {
     return <LoginPage />;
+  }
+
+  if (location.notesApp) {
+    return (
+      <>
+        <NotesApp location={location.calendar} />
+        <Toast />
+      </>
+    );
   }
 
   return (

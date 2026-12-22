@@ -31,6 +31,7 @@ const COLOR_NAMES: Record<NoteColor, string> = {
 };
 
 const ICONS = {
+  note: "M5 4h14a1 1 0 0 1 1 1v10l-5 5H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 20v-5h5",
   pin: "M12 17v5M9 3h6l-1 7 3 3v2H7v-2l3-3-1-7z",
   palette: "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-2 0-3 2-1 4-1 3-1.5 3-3.5C21 6.5 17 3 12 3zM7.5 12h.01M9.5 7.5h.01M14.5 7.5h.01",
   archive: "M3 5h18v4H3zM5 9v10h14V9M10 13h4",

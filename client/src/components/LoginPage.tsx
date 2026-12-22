@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useLoginMutation } from "../store/api";
+import { loginDestination, replaceUrl } from "../hooks/useHash";
 import { BrandLogo } from "./BrandLogo";
 
 /**
@@ -10,8 +11,8 @@ import { BrandLogo } from "./BrandLogo";
  *
  * Independent of the portal header/sidebar, so the page works even
  * when the rest of the SPA wouldn't render (e.g. if anonymous reads
- * are forbidden). After login, the URL hash is preserved so the user
- * lands back on the page they were trying to view.
+ * are forbidden). After login the user lands back on the page they were
+ * trying to view: the server's redirect names it in `?next=`.
  */
 export function LoginPage(): JSX.Element {
   const [email, setEmail] = useState("");
@@ -21,9 +22,15 @@ export function LoginPage(): JSX.Element {
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (isLoading) return;
-    login({ email: email.trim(), password }).catch(() => {
-      /* error surfaced via RTK Query state below */
-    });
+    login({ email: email.trim(), password })
+      .unwrap()
+      .then(() => {
+        const destination = loginDestination(window.location.search, window.location.hash);
+        if (destination) replaceUrl(destination);
+      })
+      .catch(() => {
+        /* error surfaced via RTK Query state below */
+      });
   };
 
   const errMsg =

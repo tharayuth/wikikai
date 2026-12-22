@@ -71,11 +71,25 @@ const TABS: { view: ProjectViewKind; label: string; icon: JSX.Element }[] = [
   },
 ];
 
+/** On `/notes`, the tab it came for leads, then what the person asked to reach from there. */
+const NOTES_APP_TAB_ORDER: ProjectViewKind[] = ["notes", "calendar", "list", "board", "gantt"];
+const NOTES_APP_TABS = [...TABS].sort(
+  (a, b) => NOTES_APP_TAB_ORDER.indexOf(a.view) - NOTES_APP_TAB_ORDER.indexOf(b.view),
+);
+
 /**
  * Everything behind a project's calendar icon: one tab bar over the Calendar,
- * Board, Tasks, Gantt and Notes. Rendered in place of the viewer for `/?calendar=<id>`.
+ * Board, Tasks, Gantt and Notes. Rendered in place of the viewer for `/?calendar=<id>`,
+ * and as the whole page on `/notes` (`notesApp`), where the tab bar sits under the
+ * content on a phone and so cannot hold the task filters.
  */
-export function ProjectView({ location }: { location: CalendarLocation }): JSX.Element {
+export function ProjectView({
+  location,
+  notesApp = false,
+}: {
+  location: CalendarLocation;
+  notesApp?: boolean;
+}): JSX.Element {
   const { projectId, month, view, taskId, moduleId, noteId } = location;
   const [filter, setFilter] = useState<TaskFilter>(NO_FILTER);
   const modulesQuery = useListProjectModulesQuery(projectId);
@@ -107,10 +121,14 @@ export function ProjectView({ location }: { location: CalendarLocation }): JSX.E
     navigateTo({ kid: null }, { search: buildModuleSearch(currentQueryString(), id) });
   }, []);
 
+  const filters = (view === "board" || view === "list" || view === "gantt") && (
+    <TaskFilters projectId={projectId} filter={filter} onChange={setFilter} />
+  );
+
   return (
     <section className="viewer project-view">
       <div className="project-tabs" role="tablist" aria-label="Project views">
-        {TABS.map((tab) => (
+        {(notesApp ? NOTES_APP_TABS : TABS).map((tab) => (
           <button
             key={tab.view}
             type="button"
@@ -137,8 +155,9 @@ export function ProjectView({ location }: { location: CalendarLocation }): JSX.E
             {tab.label}
           </button>
         ))}
-        {(view === "board" || view === "list" || view === "gantt") && <TaskFilters projectId={projectId} filter={filter} onChange={setFilter} />}
+        {!notesApp && filters}
       </div>
+      {notesApp && filters && <div className="project-filters">{filters}</div>}
       {modules.length > 0 && view !== "notes" && (
         <ModuleBar
           projectId={projectId}

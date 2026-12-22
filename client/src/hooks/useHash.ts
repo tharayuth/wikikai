@@ -25,6 +25,8 @@ export interface HashLocation {
   /** `?calendar=<projectId>&month=YYYY-MM&view=board&task=12` — the project
    *  view, shown in place of the viewer when no knowledge is open. */
   calendar: CalendarLocation | null;
+  /** On `/notes`: the project view alone, for a phone, with no documents. */
+  notesApp: boolean;
 }
 
 export type ProjectViewKind = "calendar" | "board" | "list" | "gantt" | "notes";
@@ -49,6 +51,37 @@ function toSearch(params: URLSearchParams): string {
 }
 
 const NAV_EVENT = "wikikai-nav";
+
+export const NOTES_APP_PATH = "/notes";
+
+export function isNotesAppPath(path: string): boolean {
+  return path === NOTES_APP_PATH || path === `${NOTES_APP_PATH}/`;
+}
+
+/**
+ * Where to go after logging in: the `next` the login redirect carried, plus the
+ * fragment the browser kept across it. Null when nothing asked, or when `next`
+ * would leave this site: it arrives in a link anyone can craft.
+ */
+export function loginDestination(search: string, hash: string): string | null {
+  const next = new URLSearchParams(search).get("next");
+  if (!next) return null;
+  const site = "http://wikikai.invalid";
+  let url: URL;
+  try {
+    url = new URL(next, site);
+  } catch {
+    return null;
+  }
+  if (url.origin !== site || url.pathname === "/login") return null;
+  return `${url.pathname}${url.search}${hash}`;
+}
+
+/** Swap the current address for another on this site, without a history entry. */
+export function replaceUrl(url: string): void {
+  window.history.replaceState({}, "", url);
+  window.dispatchEvent(new Event(NAV_EVENT));
+}
 
 /** Parse `?projects=1,2,none` into a {@link ProjectFilter}. Returns null only
  *  when the param is entirely absent — a present-but-empty `?projects=` is an
@@ -214,11 +247,12 @@ export function currentQueryString(): string {
  */
 export function parseLocation(): HashLocation {
   if (typeof window === "undefined")
-    return { kid: null, pid: null, line: null, block: null, projects: null, calendar: null };
+    return { kid: null, pid: null, line: null, block: null, projects: null, calendar: null, notesApp: false };
   const path = window.location.pathname;
   const hash = window.location.hash;
   const projects = parseProjectFilter(currentQueryString());
   const calendar = parseCalendar(currentQueryString());
+  const notesApp = isNotesAppPath(path);
 
   // New format: path holds knowledge
   const pathMatch = path.match(/^\/&?(\d+)\/?$/);
@@ -232,6 +266,7 @@ export function parseLocation(): HashLocation {
       block: hashMatch && hashMatch[3] ? Number(hashMatch[3]) : null,
       projects,
       calendar,
+      notesApp,
     };
   }
 
@@ -246,10 +281,11 @@ export function parseLocation(): HashLocation {
         block: null,
         projects,
         calendar,
+        notesApp,
       };
     }
   }
-  return { kid: null, pid: null, line: null, block: null, projects, calendar };
+  return { kid: null, pid: null, line: null, block: null, projects, calendar, notesApp };
 }
 
 /** Render the URL string for a target location (relative, e.g.
@@ -261,9 +297,11 @@ export function buildUrl(loc: {
   line?: number | null;
   block?: number | null;
   query?: string;
+  /** The path of a location with no knowledge open. */
+  base?: string;
 }): string {
   const q = loc.query ?? "";
-  if (loc.kid == null) return q ? `/${q}` : "/";
+  if (loc.kid == null) return `${loc.base ?? "/"}${q}`;
   let url = `/&${loc.kid}`;
   if (loc.pid != null) {
     url += `/${q}#${loc.pid}`;
@@ -306,6 +344,7 @@ export function navigateTo(
     line: target.line !== undefined ? target.line : null,
     block: target.block !== undefined ? target.block : null,
     query: search,
+    base: isNotesAppPath(window.location.pathname) ? NOTES_APP_PATH : "/",
   });
   if (options?.replace) {
     window.history.replaceState({}, "", full);

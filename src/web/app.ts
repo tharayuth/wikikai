@@ -916,6 +916,7 @@ export function buildApp(opts: BuildAppOptions): Express {
   app.get("/api/projects", (req, res, next) => {
     try {
       const summaries = opts.tasks?.taskSummaries();
+      const noteCounts = opts.notes?.activeCounts();
       const all = opts.knowledge.listProjects().map((p) => {
         const summary = p.id != null ? summaries?.get(p.id) : undefined;
         return {
@@ -924,6 +925,7 @@ export function buildApp(opts: BuildAppOptions): Express {
           done_tasks: summary?.done_tasks ?? 0,
           earliest_due: summary?.earliest_due ?? null,
           earliest_start: summary?.earliest_start ?? null,
+          note_count: p.id != null ? (noteCounts?.get(p.id) ?? 0) : 0,
         };
       });
       if (!req.user || !aclEnabled || req.user.is_admin) {

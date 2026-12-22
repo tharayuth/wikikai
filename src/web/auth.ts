@@ -112,6 +112,8 @@ export function requireAuth(opts: AuthOptions) {
       // Attachment downloads: the hash in the path is the credential, and a
       // share-link reader must be able to fetch them too.
       p.startsWith("/file/") ||
+      // Browsers fetch a manifest without cookies, so a gated one never installs.
+      p === "/notes.webmanifest" ||
       p === "/favicon.ico" ||
       p === "/favicon-32.png" ||
       p === "/favicon-192.png" ||

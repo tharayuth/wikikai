@@ -6751,3 +6751,100 @@ input[type="date"]:not(:disabled)::-webkit-calendar-picker-indicator { cursor: p
 .cal-task-blocked { flex: none; color: var(--red); font-weight: 700; }
 .cal-panel-body .cal-task { font-size: 13px; padding: 3px 6px; }
 .cal-panel-body .cal-task-text { white-space: normal; }
+
+/* ─── /notes: the project view alone, for a phone ─── */
+.notes-app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; background: var(--bg); }
+.notes-app .project-view { flex: 1; min-height: 0; }
+.notes-app-bar {
+  flex: none;
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.notes-app-home { flex: none; display: flex; padding: 6px; border-radius: var(--radius-sm); }
+.notes-app-home img { width: auto; height: 26px; }
+.notes-app-project {
+  flex: 1; min-width: 0;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 40px; padding: 0 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit; font-size: 15px; font-weight: 600;
+  cursor: pointer;
+}
+.notes-app-project span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.notes-app-project svg { flex: none; color: var(--text-3); }
+.project-filters {
+  flex: none;
+  padding: 6px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.project-filters .task-filters { margin-left: 0; }
+
+/* Choosing a project */
+.notes-app-choose { flex: 1; min-height: 0; overflow: auto; padding: 14px 12px 24px; }
+.notes-app-choose h1 { margin: 0 0 10px; color: var(--text); font-size: 17px; font-weight: 600; }
+.project-picker-search {
+  flex: none; box-sizing: border-box; width: 100%;
+  padding: 9px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border); border-radius: 999px;
+  color: var(--text);
+  font: inherit; font-size: 15px;
+}
+.project-picker { margin: 8px 0 0; padding: 0; list-style: none; overflow: auto; }
+.project-pick {
+  display: flex; align-items: center; gap: 10px;
+  box-sizing: border-box; width: 100%; min-height: 46px; padding: 8px 12px;
+  background: none;
+  border: none; border-radius: var(--radius-sm);
+  color: var(--text);
+  font: inherit; font-size: 15px; text-align: left;
+  cursor: pointer;
+}
+.project-pick:hover { background: var(--surface-2); }
+.project-pick.active { background: var(--accent-light); color: var(--accent-strong); font-weight: 600; }
+.project-pick-state {
+  flex: none; width: 9px; height: 9px;
+  border-radius: 50%;
+  background: var(--module-color, transparent);
+}
+.project-pick-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.project-pick-notes { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--text-3); font-size: 13px; }
+.project-sheet-header { display: flex; align-items: center; justify-content: space-between; }
+.modal.project-sheet { width: min(460px, calc(100vw - 32px)); max-height: 80vh; max-height: 80dvh; }
+.project-sheet .project-picker-search { width: auto; margin: 10px 12px 0; }
+.project-sheet .project-picker { flex: 1; min-height: 0; padding: 0 6px 10px; }
+
+@media (max-width: 760px) {
+  /* Where a thumb reaches. Order alone moves it: tabs still read before their panel. */
+  .notes-app .project-tabs {
+    order: 1; flex: none; flex-wrap: nowrap; gap: 0;
+    padding: 2px 4px;
+    border-top: 1px solid var(--border); border-bottom: none;
+  }
+  .notes-app .project-tabs > button {
+    flex: 1 1 0; min-width: 0; height: 52px; padding: 0;
+    flex-direction: column; justify-content: center; gap: 3px;
+    border: none;
+    font-size: 11px;
+  }
+  .notes-app .project-tabs > button svg { width: 20px; height: 20px; }
+  .notes-app .project-tabs > button.active { background: none; color: var(--accent-strong); font-weight: 600; }
+  /* Two narrow columns show more notes at once than one wide one. */
+  .notes-app .notes-view { padding: 10px 12px 16px; }
+  .notes-app .note-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .notes-app .notes-search { flex: 1 1 100%; margin-left: 0; }
+
+  /* The picker rises from the bottom, within reach. */
+  .project-sheet-backdrop.modal-backdrop { align-items: flex-end; }
+  .modal.project-sheet { width: 100%; border-radius: var(--radius) var(--radius) 0 0; }
+}
+
+/* iOS zooms the page into any field smaller than this when it takes focus. */
+@media (pointer: coarse) {
+  .notes-app input:not([type="checkbox"]), .notes-app textarea, .notes-app select { font-size: 16px; }
+}

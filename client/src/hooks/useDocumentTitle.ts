@@ -15,13 +15,13 @@ import { useGetKnowledgeQuery } from "../store/api";
 export function useDocumentTitle(
   activeKid: number | null,
   activePid: number | null,
+  base = "WikiKai",
 ): void {
   const { data: knowledge } = useGetKnowledgeQuery(activeKid ?? 0, {
     skip: activeKid == null,
   });
 
   useEffect(() => {
-    const base = "WikiKai";
     if (activeKid == null) {
       document.title = base;
       return;
@@ -41,5 +41,5 @@ export function useDocumentTitle(
       return;
     }
     document.title = `${page.title} · ${kTitle} — ${base}`;
-  }, [activeKid, activePid, knowledge]);
+  }, [activeKid, activePid, knowledge, base]);
 }

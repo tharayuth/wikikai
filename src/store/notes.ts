@@ -249,6 +249,18 @@ export class NoteStore {
     return { notes: found.slice(0, filter.limit), total: found.length };
   }
 
+  /** Per project, how many notes the Notes tab shows. A project with none has no entry. */
+  activeCounts(): Map<number, number> {
+    const rows = this.db
+      .prepare(
+        `SELECT project_id, COUNT(*) AS count FROM notes
+         WHERE archived_at IS NULL AND trashed_at IS NULL
+         GROUP BY project_id`,
+      )
+      .all() as { project_id: number; count: number }[];
+    return new Map(rows.map((r) => [r.project_id, r.count]));
+  }
+
   /** Ranked text search for the main search box. A trashed note never appears:
    *  it is on its way out, and `list_notes` can still reach it. */
   searchRanked(query: string, scope: { projectIds?: number[]; includeArchived?: boolean }): NoteSearchResult[] {

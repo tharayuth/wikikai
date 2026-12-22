@@ -95,6 +95,39 @@ describe("note routes", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
+  it("counts each project's notes for the project picker, leaving out archived and trashed", async () => {
+    const add = async (title: string): Promise<number> =>
+      (await api().post(`/api/projects/${alpha}/notes`).set("Cookie", alice).send({ title })).body.id;
+    await add("Kept");
+    await add("Also kept");
+    const archived = await add("Archived");
+    const trashed = await add("Trashed");
+    notes.edit(archived, { archived: true });
+    notes.edit(trashed, { trashed: true });
+
+    const res = await api().get("/api/projects").set("Cookie", alice);
+    expect(res.body.projects.find((p: { id: number }) => p.id === alpha).note_count).toBe(2);
+  });
+
+  it("counts no notes for a project without any", async () => {
+    const res = await api().get("/api/projects").set("Cookie", alice);
+    expect(res.body.projects.find((p: { id: number }) => p.id === alpha).note_count).toBe(0);
+  });
+
+  describe("the /notes address, signed out", () => {
+    it("goes through the login page and remembers where it was going", async () => {
+      const res = await api().get("/notes?calendar=7&view=notes");
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toBe(`/login?next=${encodeURIComponent("/notes?calendar=7&view=notes")}`);
+    });
+
+    // Browsers fetch a manifest without cookies, so a gated one never installs.
+    it("does not gate the home-screen manifest", async () => {
+      const res = await api().get("/notes.webmanifest");
+      expect(res.headers.location ?? "").not.toContain("/login");
+    });
+  });
+
   it("refuses anonymous callers", async () => {
     expect((await api().get(`/api/projects/${alpha}/notes`)).status).toBe(401);
     expect((await api().post(`/api/projects/${alpha}/notes`).send({ title: "T" })).status).toBe(401);

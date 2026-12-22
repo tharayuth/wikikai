@@ -418,6 +418,7 @@ export const portalApi = createApi({
           done_tasks: number;
           earliest_due: string | null;
           earliest_start: string | null;
+          note_count: number;
         }[];
       },
       void
