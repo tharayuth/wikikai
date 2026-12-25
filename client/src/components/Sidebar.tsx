@@ -214,6 +214,24 @@ function SortablePageItem({
   );
 }
 
+/** Points right; the stylesheet turns it down when its project or topic is open. */
+function ChevronIcon(): JSX.Element {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="12"
+      height="12"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <polyline points="9 6 15 12 9 18" />
+    </svg>
+  );
+}
+
 function KnowledgeRow({
   item,
   isActive,
@@ -337,18 +355,7 @@ function KnowledgeRow({
           className={`sidebar-chevron${effectiveOpen ? " open" : ""}`}
           aria-hidden
         >
-          <svg
-            viewBox="0 0 24 24"
-            width="12"
-            height="12"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <polyline points="9 6 15 12 9 18" />
-          </svg>
+          <ChevronIcon />
         </span>
         <div className="ki-body">
           <div className="title">{item.title}</div>
@@ -1149,7 +1156,7 @@ function ProjectGroup({
           onClick={toggle}
         >
           <span className="group-chevron" aria-hidden>
-            {open ? "📖" : "📕"}
+            <ChevronIcon />
           </span>
           <span className="group-name">{project}</span>
         </button>

@@ -587,6 +587,11 @@ button.ki-id-badge::after {
   overflow-y: auto;
   padding: 0 0 12px;
   --search-h: 57px;
+  /* The filter stack and an expanded project's header stay stuck to the top, so
+     scrolling the open topic or page into view has to stop below both. This cannot
+     be a scroll-margin on the rows: Chrome ignores one on an element that clips its
+     own text, as a page's title does. */
+  scroll-padding: calc(var(--search-h) + 68px) 0 8px;
 }
 .sidebar.has-tag-filter {
   --search-h: 89px;
@@ -800,9 +805,9 @@ button.ki-id-badge::after {
   text-align: center;
 }
 /* Inside a group (a project with no documents) the full-sidebar padding is
- * far too tall; keep one quiet line, aligned with the topic cards. */
+ * far too tall; keep one quiet line, aligned with the topic titles. */
 .sidebar-empty.sidebar-group-empty {
-  padding: 4px 16px 10px;
+  padding: 2px 16px 4px 46px;
   font-size: 12px;
   text-align: left;
 }
@@ -827,12 +832,14 @@ button.ki-id-badge::after {
 }
 .sidebar-group-title {
   font: inherit;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
   color: var(--text);
-  padding: 6px 4px 6px 12px;
-  margin: 0;
+  padding: 5px 4px;
+  margin: 2px 0 2px 6px;
   border: none;
+  border-radius: 6px;
   background: transparent;
   cursor: pointer;
   display: flex;
@@ -842,23 +849,23 @@ button.ki-id-badge::after {
   min-width: 0;
   text-align: left;
   text-decoration: none;
-  transition: color .12s;
+  transition: background .12s;
 }
-.sidebar-group:not(.collapsed) .sidebar-group-title { padding-bottom: 3px; }
-.sidebar-group-title:hover { color: var(--accent-strong); }
-.sidebar-group-title:hover .group-chevron { color: var(--accent); }
+.sidebar-group:not(.collapsed) .sidebar-group-title { margin-bottom: 0; }
+.sidebar-group-title:hover { background: var(--surface-2); }
+.sidebar-group-title:hover .group-chevron { color: var(--text); }
 
 /* The calendar beside the name, in line with the stars of the topics below. */
-.sidebar-group-header > .sidebar-group-view-btn { margin: auto 17px auto 0; }
+.sidebar-group-header > .sidebar-group-view-btn { margin: auto 16px auto 0; }
 /* An expanded project's icons, one per tab, on the row under its name. The padding
-   lines the first icon up with the name's first letter: past the book, less the
-   space a button keeps around its icon. */
+   lines the first icon up with the name's first letter: past the chevron, less
+   the space a button keeps around its icon. */
 .sidebar-group-views {
   flex: 0 0 100%;
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 0 8px 5px 33px;
+  padding: 0 8px 4px 29px;
 }
 .sidebar-group-view-btn {
   flex: 0 0 auto;
@@ -921,43 +928,26 @@ button.ki-id-badge::after {
   /* A long word breaks instead of running out of the sidebar. */
   min-width: 0;
   overflow-wrap: anywhere;
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
 }
 .group-chevron {
   flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
+  color: var(--text-3);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 15px;
-  line-height: 1;
-  transition: transform 0.15s, color 0.12s;
+  transition: transform .15s, color .12s;
 }
-/* Each topic (knowledge) row is rendered as its own card — gives a
-   clear visual container around the title + (when expanded) its
-   pages list, and keeps cards from blending into each other on a
-   long sidebar. */
+.sidebar-group-title.open .group-chevron { transform: rotate(90deg); }
+.sidebar-group-body { padding-bottom: 10px; }
+/* The list reads as a tree: indent and weight give the level, not boxes. Colour is
+   left for what carries meaning, a tab's state and the page that is open. */
 .sidebar-row {
   display: block;
-  margin: 4px 8px;
-  border-radius: 3px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  margin: 1px 8px 1px 18px;
+  border-radius: 6px;
   overflow: hidden;
-  box-shadow:
-    0 1px 1px rgba(0, 0, 0, 0.04),
-    0 1px 3px rgba(0, 0, 0, 0.05);
-  transition: border-color .12s, box-shadow .12s;
-}
-.sidebar-row:hover {
-  border-color: var(--border-strong);
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.06),
-    0 2px 6px rgba(0, 0, 0, 0.06);
 }
 .sidebar-row.has-star-action {
   position: relative;
@@ -965,27 +955,19 @@ button.ki-id-badge::after {
 /* Highlight a topic while a dragged page hovers it — signals "drop here to
    move the page into this knowledge". */
 .sidebar-row.drop-target {
-  border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--accent) inset;
-}
-/* The filter stack is sticky at the top of the scroller, so a row scrolled
-   flush to the top lands underneath it. scroll-margin keeps scrollIntoView
-   (used to reveal the active topic / page) clear of both edges. */
-.sidebar-item,
-.sidebar-page {
-  scroll-margin-top: calc(var(--search-h) + 8px);
-  scroll-margin-bottom: 8px;
 }
 .sidebar-item {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 38px 6px 4px;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 5px 38px 6px 4px;
   margin: 0;
-  border-radius: 0;
+  border-radius: 6px;
   cursor: pointer;
   color: var(--text);
   font-size: 13px;
+  line-height: 1.5;
   text-decoration: none;
   transition: background 0.1s, color 0.1s;
 }
@@ -993,42 +975,18 @@ button.ki-id-badge::after {
   background: var(--surface-2);
   text-decoration: none;
 }
-.sidebar-item.active {
-  background: var(--accent-light);
-  color: var(--accent-strong);
-}
-
-/* Active knowledge — the card lifts: accent border-left, slight
-   shadow, accent-light wash. */
-.sidebar-row.active-row {
-  border-color: var(--accent);
-  border-left-width: 3px;
-  background: var(--accent-light);
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--accent) 15%, transparent);
-}
-.sidebar-row.active-row .sidebar-item,
-.sidebar-row.active-row .sidebar-item.active {
-  background: transparent;
-}
-.sidebar-row.active-row .sidebar-pages {
-  margin: 0;
-  padding: 2px 6px 6px 24px;
-}
-.sidebar-row.active-row .sidebar-page.active {
-  background: var(--green);
-  color: white;
-}
-.sidebar-row.active-row .sidebar-page.active:hover {
-  background: var(--green-strong);
-  color: white;
-}
+/* The open topic holds its pages on a quiet panel, so the page that is open is the
+   one filled row. With its pages folded away, the topic takes the fill itself. */
+.sidebar-row.active-row { background: var(--surface-2); }
+.sidebar-item.active { color: var(--accent-strong); }
+.sidebar-row.active-row:not(:has(.sidebar-page.active)) .sidebar-item { background: var(--accent-light); }
 .sidebar-item .ki-body {
   flex: 1;
   min-width: 0;
 }
 .sidebar-star-btn {
   position: absolute;
-  top: 7px;
+  top: 3px;
   right: 8px;
   width: 24px;
   height: 24px;
@@ -1049,6 +1007,12 @@ button.ki-id-badge::after {
 }
 .sidebar-star-btn.active {
   color: var(--amber);
+}
+/* With a mouse, only the starred topics keep a star; the rest show it on hover. */
+@media (hover: hover) {
+  .sidebar-star-btn:not(.active) { opacity: 0; }
+  .sidebar-row:hover .sidebar-star-btn,
+  .sidebar-star-btn:focus-visible { opacity: 1; }
 }
 .sidebar-star-btn:disabled {
   cursor: wait;
@@ -1075,8 +1039,10 @@ button.ki-id-badge::after {
 
 .sidebar-pages {
   list-style: none;
-  margin: 0;
-  padding: 2px 6px 6px 28px;
+  /* The line hangs from the middle of the topic's chevron. */
+  margin: 2px 6px 6px 14px;
+  padding: 0 0 0 3px;
+  border-left: 1px solid var(--border);
 }
 .sidebar-pages li { margin: 0; }
 .sidebar-page-li {
@@ -1094,13 +1060,15 @@ button.ki-id-badge::after {
   text-decoration: line-through;
   text-decoration-color: var(--text-3);
 }
+/* Lies over the page's left padding, so it takes no width until it is wanted. */
 .sidebar-page-handle {
-  flex: 0 0 auto;
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  margin-right: 2px;
+  width: 14px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1125,10 +1093,11 @@ button.ki-id-badge::after {
 }
 .sidebar-page {
   display: block;
-  padding: 5px 10px;
+  padding: 4px 8px 4px 15px;
   border-radius: 6px;
-  color: var(--text);
+  color: var(--text-2);
   font-size: 13px;
+  line-height: 1.5;
   text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1136,13 +1105,14 @@ button.ki-id-badge::after {
   transition: background 0.1s, color 0.1s;
 }
 .sidebar-page:hover {
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
   color: var(--text);
   text-decoration: none;
 }
-.sidebar-page.active {
-  background: var(--green-light);
-  color: var(--green-strong);
+.sidebar-page.active,
+.sidebar-page.active:hover {
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+  color: color-mix(in srgb, var(--green-strong) 80%, var(--text));
   font-weight: 600;
 }
 .sidebar-item.active .title { font-weight: 600; }
@@ -1152,50 +1122,43 @@ button.ki-id-badge::after {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  margin-bottom: 2px;
+  margin-bottom: 1px;
 }
 .sidebar-item .meta {
   font-size: 11px; color: var(--text-3);
-  display: flex; gap: 8px; align-items: center;
+  display: flex; gap: 7px; align-items: center;
 }
 .sidebar-tags {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 3px 4px;
   min-width: 0;
   margin-top: 4px;
-  overflow: hidden;
 }
 .sidebar-tags span {
   max-width: 92px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 0 5px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-2);
+  padding: 0 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
   color: var(--text-2);
-  font-size: 9.5px;
-  line-height: 1.55;
-}
-.sidebar-item.active .sidebar-tags span {
-  border-color: var(--accent);
-  background: var(--surface);
-  color: var(--accent-strong);
+  font-size: 10.5px;
+  line-height: 1.6;
 }
 .sidebar-item .id-badge {
-  background: var(--accent);
-  color: #fff;
-  padding: 1px 5px 1px 6px; border-radius: 4px;
-  font-family: var(--mono); font-size: 10px; font-weight: 700;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-strong);
+  padding: 1px 5px; border-radius: 4px;
+  font-family: var(--mono); font-size: 10.5px; font-weight: 600;
   border: none;
   cursor: pointer;
   line-height: inherit;
   flex-shrink: 0;
   display: inline-flex; align-items: center; gap: 3px;
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--accent) 40%, transparent);
-  transition: background .12s, box-shadow .12s;
+  transition: background .12s, color .12s;
 }
 .sidebar-item .id-badge::after {
   content: "▾";
@@ -1204,8 +1167,8 @@ button.ki-id-badge::after {
   opacity: 0.85;
 }
 .sidebar-item .id-badge:hover {
-  background: var(--accent-strong);
-  box-shadow: 0 2px 5px color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--accent);
+  color: #fff;
 }
 
 /* ───── Content viewer ───── */
