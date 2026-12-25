@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectViewHasItems, type ProjectViewCounts } from "../client/src/lib/projectViews.js";
+import { calendarBesideName, projectViewHasItems, type ProjectViewCounts } from "../client/src/lib/projectViews.js";
 
 const counts = (fields: Partial<ProjectViewCounts>): ProjectViewCounts => ({
   open_tasks: 0,
@@ -28,5 +28,20 @@ describe("projectViewHasItems", () => {
 
   it("counts notes for the Notes tab only", () => {
     expect(filled(counts({ note_count: 2 }))).toEqual(["notes"]);
+  });
+});
+
+describe("calendarBesideName", () => {
+  it("shows the calendar beside the name of a collapsed project, whatever its state", () => {
+    for (const state of [null, "open", "done", "upcoming", "active", "overdue"] as const) {
+      expect(calendarBesideName(false, state), String(state)).toBe(true);
+    }
+  });
+
+  it("leaves it to the row under the name once expanded, unless tasks are overdue", () => {
+    for (const state of [null, "open", "done", "upcoming", "active"] as const) {
+      expect(calendarBesideName(true, state), String(state)).toBe(false);
+    }
+    expect(calendarBesideName(true, "overdue")).toBe(true);
   });
 });

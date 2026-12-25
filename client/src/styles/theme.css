@@ -821,7 +821,8 @@ button.ki-id-badge::after {
   background: var(--surface);
   display: flex;
   align-items: stretch;
-  /* The name and its id badge, then the icons on a row of their own. */
+  /* The name, its id badge and calendar, then an expanded project's icons on a
+     row of their own. */
   flex-wrap: wrap;
 }
 .sidebar-group-title {
@@ -829,7 +830,7 @@ button.ki-id-badge::after {
   font-size: 15px;
   font-weight: 700;
   color: var(--text);
-  padding: 7px 4px 3px 12px;
+  padding: 6px 4px 6px 12px;
   margin: 0;
   border: none;
   background: transparent;
@@ -843,10 +844,13 @@ button.ki-id-badge::after {
   text-decoration: none;
   transition: color .12s;
 }
+.sidebar-group:not(.collapsed) .sidebar-group-title { padding-bottom: 3px; }
 .sidebar-group-title:hover { color: var(--accent-strong); }
 .sidebar-group-title:hover .group-chevron { color: var(--accent); }
 
-/* One icon per project tab, on the row under the project's name. The padding
+/* The calendar beside the name, in line with the stars of the topics below. */
+.sidebar-group-header > .sidebar-group-view-btn { margin: auto 17px auto 0; }
+/* An expanded project's icons, one per tab, on the row under its name. The padding
    lines the first icon up with the name's first letter: past the book, less the
    space a button keeps around its icon. */
 .sidebar-group-views {

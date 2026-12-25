@@ -1,4 +1,5 @@
 import type { ProjectViewKind } from "../hooks/useHash";
+import type { CalendarIconState } from "./calendarGrid";
 
 /** A project's tabs in order, on the tab bar and under its name in the sidebar. The
  *  Tasks tab keeps `view=list` in its URL, so links to it still open. */
@@ -27,4 +28,11 @@ export function projectViewHasItems(
   if (view === "notes") return project.note_count > 0;
   const hasTasks = project.open_tasks + project.done_tasks > 0;
   return hasTasks || (view === "gantt" && project.milestone_count > 0);
+}
+
+/** Whether the calendar icon shows at the end of a project's name. A collapsed
+ *  project has no other icon. An expanded one has them all under its name, so only
+ *  overdue tasks, which should never be out of sight, keep it here as well. */
+export function calendarBesideName(expanded: boolean, state: CalendarIconState | null): boolean {
+  return !expanded || state === "overdue";
 }

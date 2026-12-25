@@ -39,6 +39,7 @@ import { matchesAnyKnowledgeTag } from "../lib/knowledgeTags";
 import { withDocumentlessProjects } from "../lib/sidebarGroups";
 import {
   PROJECT_VIEWS,
+  calendarBesideName,
   projectViewHasItems,
   type ProjectViewCounts,
 } from "../lib/projectViews";
@@ -46,6 +47,7 @@ import {
   CALENDAR_STATE_HINTS,
   calendarIconState,
   todayLocal,
+  type CalendarIconState,
   type CalendarIconSummary,
 } from "../lib/calendarGrid";
 import {
@@ -981,12 +983,12 @@ type ProjectSummary = CalendarIconSummary & ProjectViewCounts;
 function viewStatus(
   view: ProjectViewKind,
   summary: ProjectSummary | null,
+  calendarState: CalendarIconState | null,
 ): { className: string; hint: string } {
   const base = "sidebar-group-view-btn";
   if (view === "calendar") {
-    const state = summary && calendarIconState(summary, todayLocal());
-    return state
-      ? { className: `${base} has-${state}-tasks`, hint: CALENDAR_STATE_HINTS[state] }
+    return calendarState
+      ? { className: `${base} has-${calendarState}-tasks`, hint: CALENDAR_STATE_HINTS[calendarState] }
       : { className: base, hint: "no tasks" };
   }
   return summary && projectViewHasItems(view, summary)
@@ -1119,6 +1121,24 @@ function ProjectGroup({
     }
   };
 
+  const calendarState = summary && calendarIconState(summary, todayLocal());
+  const viewButton = (view: ProjectViewKind, label: string) => {
+    const { className, hint } = viewStatus(view, summary, calendarState);
+    const title = `${label} of ${project}: ${hint}`;
+    return (
+      <button
+        key={view}
+        type="button"
+        className={className}
+        onClick={() => openView(view)}
+        title={title}
+        aria-label={title}
+      >
+        <ProjectViewIcon view={view} size={14} />
+      </button>
+    );
+  };
+
   return (
     <div className={`sidebar-group${open ? "" : " collapsed"}`}>
       <div className="sidebar-group-header">
@@ -1144,24 +1164,10 @@ function ProjectGroup({
             {projectId}
           </button>
         )}
-        {projectId != null && (
+        {projectId != null && calendarBesideName(open, calendarState) && viewButton("calendar", "Calendar")}
+        {projectId != null && open && (
           <div className="sidebar-group-views">
-            {PROJECT_VIEWS.map(({ view, label }) => {
-              const { className, hint } = viewStatus(view, summary);
-              const title = `${label} of ${project}: ${hint}`;
-              return (
-                <button
-                  key={view}
-                  type="button"
-                  className={className}
-                  onClick={() => openView(view)}
-                  title={title}
-                  aria-label={title}
-                >
-                  <ProjectViewIcon view={view} size={14} />
-                </button>
-              );
-            })}
+            {PROJECT_VIEWS.map(({ view, label }) => viewButton(view, label))}
           </div>
         )}
       </div>
