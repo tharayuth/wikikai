@@ -821,7 +821,7 @@ button.ki-id-badge::after {
   background: var(--surface);
   display: flex;
   align-items: stretch;
-  /* When the sidebar is too narrow for both, the icons drop below the name. */
+  /* The name and its id badge, then the icons on a row of their own. */
   flex-wrap: wrap;
 }
 .sidebar-group-title {
@@ -829,7 +829,7 @@ button.ki-id-badge::after {
   font-size: 15px;
   font-weight: 700;
   color: var(--text);
-  padding: 6px 4px 6px 12px;
+  padding: 7px 4px 3px 12px;
   margin: 0;
   border: none;
   background: transparent;
@@ -837,7 +837,7 @@ button.ki-id-badge::after {
   display: flex;
   align-items: center;
   gap: 4px;
-  flex: 1 1 140px; /* the least a name gets before the icons drop */
+  flex: 1 1 0;
   min-width: 0;
   text-align: left;
   text-decoration: none;
@@ -846,13 +846,15 @@ button.ki-id-badge::after {
 .sidebar-group-title:hover { color: var(--accent-strong); }
 .sidebar-group-title:hover .group-chevron { color: var(--accent); }
 
-/* One icon per project tab — always shown, at the right end of the project
-   header. (New knowledge lives in the id badge's menu.) */
+/* One icon per project tab, on the row under the project's name. The padding
+   lines the first icon up with the name's first letter: past the book, less the
+   space a button keeps around its icon. */
 .sidebar-group-views {
-  flex: 0 0 auto;
+  flex: 0 0 100%;
   display: flex;
   align-items: center;
-  margin: 0 6px 0 auto;
+  gap: 4px;
+  padding: 0 8px 5px 33px;
 }
 .sidebar-group-view-btn {
   flex: 0 0 auto;
@@ -912,7 +914,7 @@ button.ki-id-badge::after {
   color: #fff;
 }
 .sidebar-group-title .group-name {
-  /* A long word breaks instead of running under the icons. */
+  /* A long word breaks instead of running out of the sidebar. */
   min-width: 0;
   overflow-wrap: anywhere;
   text-decoration: underline;

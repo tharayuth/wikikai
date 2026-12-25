@@ -1,6 +1,6 @@
 import type { ProjectViewKind } from "../hooks/useHash";
 
-/** A project's tabs in order, on the tab bar and on its name in the sidebar. The
+/** A project's tabs in order, on the tab bar and under its name in the sidebar. The
  *  Tasks tab keeps `view=list` in its URL, so links to it still open. */
 export const PROJECT_VIEWS: readonly { view: ProjectViewKind; label: string }[] = [
   { view: "calendar", label: "Calendar" },
