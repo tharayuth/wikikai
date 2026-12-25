@@ -226,6 +226,16 @@ describe("task routes", () => {
     expect(seenByDave.some((p: { name: string }) => p.name === "alpha")).toBe(false);
   });
 
+  it("counts milestones on the project list", async () => {
+    const milestoneCount = async (): Promise<number> =>
+      (await api().get("/api/projects").set("Cookie", carolCookie)).body.projects.find(
+        (p: { name: string }) => p.name === "alpha",
+      ).milestone_count;
+    expect(await milestoneCount()).toBe(0);
+    tasks.milestones.add(projectId, { name: "Launch", date: "2026-11-15" });
+    expect(await milestoneCount()).toBe(1);
+  });
+
   it("lists assignable members by id and display name only", async () => {
     const res = await api().get(`/api/projects/${projectId}/members`).set("Cookie", carolCookie);
     expect(res.status).toBe(200);

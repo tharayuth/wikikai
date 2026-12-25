@@ -48,6 +48,15 @@ describe("MilestoneStore", () => {
     expect(milestones.list(alpha.id)[0]).toMatchObject({ task_count: 2, done_count: 1 });
   });
 
+  it("counts milestones per project, reached ones included", () => {
+    const { milestones, alpha, beta } = setup();
+    const m = milestones.add(alpha.id, { name: "M", date: "2026-11-15" });
+    milestones.add(alpha.id, { name: "N", date: "2026-11-20" });
+    milestones.update(m.id, { done: true });
+    expect(milestones.counts().get(alpha.id)).toBe(2);
+    expect(milestones.counts().has(beta.id)).toBe(false);
+  });
+
   it("updates name, date and done", () => {
     const { milestones, alpha } = setup();
     const m = milestones.add(alpha.id, { name: "M", date: "2026-11-15" });

@@ -16,12 +16,13 @@ import {
 } from "../store/api";
 import { useAppDispatch } from "../store";
 import {
-  buildCalendarSearch,
+  buildProjectLink,
   currentQueryString,
   navigateTo,
   useHash,
-  withoutCalendar,
+  type ProjectViewKind,
 } from "../hooks/useHash";
+import { ProjectViewIcon } from "./ProjectViewIcon";
 import { SharedBadge } from "./SharedBadge";
 import { openActionMenu, openKnowledgeBadgeMenu } from "../lib/badgeMenu";
 import {
@@ -37,10 +38,14 @@ import {
 import { matchesAnyKnowledgeTag } from "../lib/knowledgeTags";
 import { withDocumentlessProjects } from "../lib/sidebarGroups";
 import {
+  PROJECT_VIEWS,
+  projectViewHasItems,
+  type ProjectViewCounts,
+} from "../lib/projectViews";
+import {
   CALENDAR_STATE_HINTS,
   calendarIconState,
   todayLocal,
-  type CalendarIconState,
   type CalendarIconSummary,
 } from "../lib/calendarGrid";
 import {
@@ -433,7 +438,7 @@ export function Sidebar({ activeKid, activePid, onPick }: Props) {
   const { nameToId, idToName, nameToProject } = useMemo(() => {
     const nameToId = new Map<string, number>();
     const idToName = new Map<number, string>();
-    const nameToProject = new Map<string, CalendarIconSummary>();
+    const nameToProject = new Map<string, ProjectSummary>();
     for (const p of projectList?.projects ?? []) {
       if (p.id != null) {
         nameToId.set(p.name, p.id);
@@ -826,8 +831,8 @@ export function Sidebar({ activeKid, activePid, onPick }: Props) {
       </aside>
     );
   }
-  // A registered project with no documents still gets a group: its calendar
-  // icon is the only UI entry to the project's board. They are added only
+  // A registered project with no documents still gets a group: its icons
+  // are the only UI entry to the project's board. They are added only
   // when nothing narrows the list, and the `?projects=` filter still applies.
   const groups = withDocumentlessProjects(
     groupByProject(matched),
@@ -899,13 +904,12 @@ export function Sidebar({ activeKid, activePid, onPick }: Props) {
             activeKid != null && list.some((it) => it.id === activeKid)
               ? activeKid
               : null;
-          const registered = nameToProject.get(project);
           return (
           <ProjectGroup
             key={project}
             project={project}
             projectId={nameToId.get(project) ?? null}
-            calendarState={registered ? calendarIconState(registered, todayLocal()) : null}
+            summary={nameToProject.get(project) ?? null}
             activeKidInGroup={activeKidInGroup}
           >
             {list.length === 0 && (
@@ -969,18 +973,39 @@ function writeStoredOpen(project: string, open: boolean): void {
   }
 }
 
+/** What a project's icons in the sidebar are coloured from. */
+type ProjectSummary = CalendarIconSummary & ProjectViewCounts;
+
+/** The class and the words for one icon of a project. The state is always spelled
+ *  out as well, so it is not carried by colour alone. */
+function viewStatus(
+  view: ProjectViewKind,
+  summary: ProjectSummary | null,
+): { className: string; hint: string } {
+  const base = "sidebar-group-view-btn";
+  if (view === "calendar") {
+    const state = summary && calendarIconState(summary, todayLocal());
+    return state
+      ? { className: `${base} has-${state}-tasks`, hint: CALENDAR_STATE_HINTS[state] }
+      : { className: base, hint: "no tasks" };
+  }
+  return summary && projectViewHasItems(view, summary)
+    ? { className: `${base} has-items`, hint: "has items" }
+    : { className: base, hint: "empty" };
+}
+
 function ProjectGroup({
   project,
   projectId,
-  calendarState,
+  summary,
   activeKidInGroup,
   children,
 }: {
   project: string;
   /** Registry id, or null for unregistered names like "(no project)". */
   projectId: number | null;
-  /** Colours the calendar icon; null when the project has no open tasks. */
-  calendarState: CalendarIconState | null;
+  /** Colours the project's icons; null for an unregistered name, which has none. */
+  summary: ProjectSummary | null;
   /** Id of the currently-active knowledge when it belongs to this project,
    *  else null. Drives the initial state and the auto-open below — carrying
    *  the id rather than a boolean is what lets the group react to moving
@@ -1054,12 +1079,9 @@ function ProjectGroup({
     }
   };
 
-  const openCalendar = () => {
+  const openView = (view: ProjectViewKind) => {
     if (projectId == null) return;
-    navigateTo(
-      { kid: null },
-      { search: buildCalendarSearch(withoutCalendar(currentQueryString()), projectId, null) },
-    );
+    navigateTo({ kid: null }, { search: buildProjectLink(currentQueryString(), projectId, view) });
   };
 
   const onBadgeClick = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -1097,9 +1119,6 @@ function ProjectGroup({
     }
   };
 
-  // Spelled out as well as coloured, so the state is not carried by colour alone.
-  const calendarLabel = `Calendar and tasks of ${project}${calendarState ? `: ${CALENDAR_STATE_HINTS[calendarState]}` : ""}`;
-
   return (
     <div className={`sidebar-group${open ? "" : " collapsed"}`}>
       <div className="sidebar-group-header">
@@ -1126,30 +1145,24 @@ function ProjectGroup({
           </button>
         )}
         {projectId != null && (
-          <button
-            type="button"
-            className={`sidebar-group-calendar-btn${calendarState ? ` has-${calendarState}-tasks` : ""}`}
-            onClick={openCalendar}
-            title={calendarLabel}
-            aria-label={calendarLabel}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="14"
-              height="14"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <rect x="3" y="4" width="18" height="18" rx="2" />
-              <line x1="16" y1="2" x2="16" y2="6" />
-              <line x1="8" y1="2" x2="8" y2="6" />
-              <line x1="3" y1="10" x2="21" y2="10" />
-            </svg>
-          </button>
+          <div className="sidebar-group-views">
+            {PROJECT_VIEWS.map(({ view, label }) => {
+              const { className, hint } = viewStatus(view, summary);
+              const title = `${label} of ${project}: ${hint}`;
+              return (
+                <button
+                  key={view}
+                  type="button"
+                  className={className}
+                  onClick={() => openView(view)}
+                  title={title}
+                  aria-label={title}
+                >
+                  <ProjectViewIcon view={view} size={14} />
+                </button>
+              );
+            })}
+          </div>
         )}
       </div>
       {/* `hidden` rather than removing children — preserves each

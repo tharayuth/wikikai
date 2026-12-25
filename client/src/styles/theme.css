@@ -821,13 +821,15 @@ button.ki-id-badge::after {
   background: var(--surface);
   display: flex;
   align-items: stretch;
+  /* When the sidebar is too narrow for both, the icons drop below the name. */
+  flex-wrap: wrap;
 }
 .sidebar-group-title {
   font: inherit;
   font-size: 15px;
   font-weight: 700;
   color: var(--text);
-  padding: 6px 12px;
+  padding: 6px 4px 6px 12px;
   margin: 0;
   border: none;
   background: transparent;
@@ -835,7 +837,7 @@ button.ki-id-badge::after {
   display: flex;
   align-items: center;
   gap: 4px;
-  flex: 1 1 auto;
+  flex: 1 1 140px; /* the least a name gets before the icons drop */
   min-width: 0;
   text-align: left;
   text-decoration: none;
@@ -844,16 +846,21 @@ button.ki-id-badge::after {
 .sidebar-group-title:hover { color: var(--accent-strong); }
 .sidebar-group-title:hover .group-chevron { color: var(--accent); }
 
-/* Calendar button — always shown, rightmost on the project header.
-   (New knowledge lives in the id badge's menu.) */
-.sidebar-group-calendar-btn {
+/* One icon per project tab — always shown, at the right end of the project
+   header. (New knowledge lives in the id badge's menu.) */
+.sidebar-group-views {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  margin: 0 6px 0 auto;
+}
+.sidebar-group-view-btn {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 24px;
   height: 24px;
-  margin: auto 8px auto 0;
   padding: 0;
   background: transparent;
   border: 1px solid transparent;
@@ -862,17 +869,18 @@ button.ki-id-badge::after {
   cursor: pointer;
   transition: background .12s, border-color .12s, color .12s;
 }
-.sidebar-group-calendar-btn:hover {
+.sidebar-group-view-btn:hover {
   background: var(--surface-2, var(--surface));
   border-color: var(--border);
   color: var(--accent);
 }
-/* After :hover on purpose, so the task state stays readable under the mouse. */
-.sidebar-group-calendar-btn.has-open-tasks { color: var(--blue-text); }
-.sidebar-group-calendar-btn.has-upcoming-tasks,
-.sidebar-group-calendar-btn.has-done-tasks { color: var(--green-text); }
-.sidebar-group-calendar-btn.has-active-tasks { color: var(--amber); }
-.sidebar-group-calendar-btn.has-overdue-tasks { color: var(--red-text); }
+/* After :hover on purpose, so the state stays readable under the mouse. */
+.sidebar-group-view-btn.has-items,
+.sidebar-group-view-btn.has-open-tasks { color: var(--blue-text); }
+.sidebar-group-view-btn.has-upcoming-tasks,
+.sidebar-group-view-btn.has-done-tasks { color: var(--green-text); }
+.sidebar-group-view-btn.has-active-tasks { color: var(--amber); }
+.sidebar-group-view-btn.has-overdue-tasks { color: var(--red-text); }
 /* Project id pill — hidden until the mouse hovers the project header;
    click opens the project menu (new knowledge, copy id, open alone, rename). */
 .sidebar-group-id-badge {
@@ -904,6 +912,9 @@ button.ki-id-badge::after {
   color: #fff;
 }
 .sidebar-group-title .group-name {
+  /* A long word breaks instead of running under the icons. */
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-decoration: underline;
   text-decoration-color: var(--accent);
   text-decoration-thickness: 2px;

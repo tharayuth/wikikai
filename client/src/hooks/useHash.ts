@@ -185,20 +185,19 @@ export function buildModuleSearch(search: string, moduleId: number | null): stri
   return toSearch(params);
 }
 
+/** A project on one of its tabs, from anywhere. Keeps `?projects=`. */
+export function buildProjectLink(search: string, projectId: number, view: ProjectViewKind): string {
+  return buildProjectViewSearch(buildCalendarSearch(withoutCalendar(search), projectId, null), view);
+}
+
 /** A task on its project's board, from anywhere. Keeps `?projects=`. */
 export function buildTaskLink(search: string, projectId: number, taskId: number): string {
-  return buildTaskSearch(
-    buildProjectViewSearch(buildCalendarSearch(withoutCalendar(search), projectId, null), "board"),
-    taskId,
-  );
+  return buildTaskSearch(buildProjectLink(search, projectId, "board"), taskId);
 }
 
 /** A note on its project's Notes tab, from anywhere. Keeps `?projects=`. */
 export function buildNoteLink(search: string, projectId: number, noteId: number): string {
-  return buildNoteSearch(
-    buildProjectViewSearch(buildCalendarSearch(withoutCalendar(search), projectId, null), "notes"),
-    noteId,
-  );
+  return buildNoteSearch(buildProjectLink(search, projectId, "notes"), noteId);
 }
 
 /** `&N`, `#N`, `@N`, `T12` and `N12` name one thing, so the search box lets them

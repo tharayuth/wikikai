@@ -85,6 +85,14 @@ export class MilestoneStore {
     return row ? toMilestone(row) : null;
   }
 
+  /** Milestones per project, reached ones included. A project with none has no entry. */
+  counts(): Map<number, number> {
+    const rows = this.db
+      .prepare(`SELECT project_id, COUNT(*) AS count FROM milestones GROUP BY project_id`)
+      .all() as { project_id: number; count: number }[];
+    return new Map(rows.map((r) => [r.project_id, r.count]));
+  }
+
   /** A milestone by name, ignoring case. The error lists what is valid. */
   resolve(projectId: number, name: string): Milestone {
     const all = this.list(projectId);

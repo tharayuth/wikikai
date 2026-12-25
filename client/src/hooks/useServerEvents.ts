@@ -138,6 +138,8 @@ export function useServerEvents(): void {
             portalApi.util.invalidateTags([
               { type: "Notes", id: e.project_id },
               { type: "Note", id: e.note_id },
+              // The sidebar colours a project's Notes icon by its note count.
+              { type: "Projects", id: "LIST" },
               { type: "ActivityLog", id: "LIST" },
             ]),
           );
@@ -151,6 +153,8 @@ export function useServerEvents(): void {
               { type: "Modules", id: e.project_id },
               { type: "Milestones", id: e.project_id },
               { type: "Tasks", id: e.project_id },
+              // The sidebar colours a project's Gantt icon by its milestones too.
+              { type: "Projects", id: "LIST" },
               { type: "ActivityLog", id: "LIST" },
             ]),
           );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildNoteLink, buildTaskLink, isSearchIdLookup } from "../client/src/hooks/useHash.js";
+import { buildNoteLink, buildProjectLink, buildTaskLink, isSearchIdLookup } from "../client/src/hooks/useHash.js";
 
 describe("isSearchIdLookup", () => {
   it("accepts ids for documents, pages, blocks, tasks and notes", () => {
@@ -11,7 +11,14 @@ describe("isSearchIdLookup", () => {
   });
 });
 
-describe("task and note links", () => {
+describe("project, task and note links", () => {
+  it("opens a project on one tab, leaving the current project's params behind", () => {
+    expect(buildProjectLink("?projects=1,2&calendar=9&month=2026-01&view=notes&note=3&module=2", 7, "gantt")).toBe(
+      "?projects=1,2&calendar=7&view=gantt",
+    );
+    expect(buildProjectLink("?calendar=9&view=board&task=3", 7, "calendar")).toBe("?calendar=7");
+  });
+
   it("opens a task on its project's board, leaving the current project's params behind", () => {
     expect(buildTaskLink("?calendar=9&view=notes&note=3&module=2", 7, 12)).toBe("?calendar=7&view=board&task=12");
   });
