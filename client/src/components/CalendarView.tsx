@@ -181,7 +181,8 @@ export function CalendarView({ projectId, month, moduleId, onOpenTask }: Props):
     <div className="calendar-view">
       <header className="cal-header">
         <div className="cal-title">
-          <span className="cal-project">📅 {data?.project.name ?? projectName ?? `Project ${projectId}`}</span>
+          <h2 className="cal-month">{monthLabel(shown)}</h2>
+          <span className="cal-project">{data?.project.name ?? projectName ?? `Project ${projectId}`}</span>
           <span className="cal-stats">
             {error
               ? ""
@@ -191,55 +192,58 @@ export function CalendarView({ projectId, month, moduleId, onOpenTask }: Props):
             {taskQuery.error ? " · could not load tasks" : ""}
           </span>
         </div>
-        <div className="cal-nav">
-          <div className="cal-filter" role="group" aria-label="Show changes">
-            <button
-              type="button"
-              className={`cal-toggle cal-toggle-created${showCreated ? " on" : ""}`}
-              aria-pressed={showCreated}
-              onClick={toggleCreated}
-              title={showCreated ? "Hide created pages" : "Show created pages"}
-            >
-              <span className="cal-p-mark created">+</span> Created
+        <div className="cal-controls">
+          <div className="cal-nav cal-month-nav" role="group" aria-label="Month navigation">
+            <button type="button" onClick={() => goMonth(projectId, null)} disabled={shown === monthOf(today)}>
+              Today
             </button>
-            <button
-              type="button"
-              className={`cal-toggle cal-toggle-edited${showEdited ? " on" : ""}`}
-              aria-pressed={showEdited}
-              onClick={toggleEdited}
-              title={showEdited ? "Hide edited pages" : "Show edited pages"}
-            >
-              <span className="cal-p-mark edited">✎</span> Edited
+            <button type="button" aria-label="Previous month" onClick={() => goMonth(projectId, shiftMonth(shown, -1))}>
+              ‹
+            </button>
+            <button type="button" aria-label="Next month" onClick={() => goMonth(projectId, shiftMonth(shown, 1))}>
+              ›
             </button>
           </div>
-          <button
-            type="button"
-            className={`cal-toggle cal-toggle-tasks${showTasks ? " on" : ""}`}
-            aria-pressed={showTasks}
-            onClick={toggleTasks}
-            title={showTasks ? "Hide tasks" : "Show tasks"}
-          >
-            Tasks
-          </button>
-          <button
-            type="button"
-            className={`cal-toggle cal-toggle-pages${showPages ? " on" : ""}`}
-            aria-pressed={showPages}
-            onClick={toggleShowPages}
-            title={showPages ? "Hide pages in day cells" : "Show pages in day cells"}
-          >
-            {showPages ? "Hide pages" : "Show pages"}
-          </button>
-          <button type="button" onClick={() => goMonth(projectId, null)} disabled={shown === monthOf(today)}>
-            Today
-          </button>
-          <button type="button" aria-label="Previous month" onClick={() => goMonth(projectId, shiftMonth(shown, -1))}>
-            ‹
-          </button>
-          <button type="button" aria-label="Next month" onClick={() => goMonth(projectId, shiftMonth(shown, 1))}>
-            ›
-          </button>
-          <h2 className="cal-month">{monthLabel(shown)}</h2>
+          <div className="cal-nav cal-display-options">
+            <div className="cal-filter" role="group" aria-label="Show changes">
+              <button
+                type="button"
+                className={`cal-toggle cal-toggle-created${showCreated ? " on" : ""}`}
+                aria-pressed={showCreated}
+                onClick={toggleCreated}
+                title={showCreated ? "Hide created pages" : "Show created pages"}
+              >
+                <span className="cal-p-mark created">+</span> Created
+              </button>
+              <button
+                type="button"
+                className={`cal-toggle cal-toggle-edited${showEdited ? " on" : ""}`}
+                aria-pressed={showEdited}
+                onClick={toggleEdited}
+                title={showEdited ? "Hide edited pages" : "Show edited pages"}
+              >
+                <span className="cal-p-mark edited">✎</span> Edited
+              </button>
+            </div>
+            <button
+              type="button"
+              className={`cal-toggle cal-toggle-tasks${showTasks ? " on" : ""}`}
+              aria-pressed={showTasks}
+              onClick={toggleTasks}
+              title={showTasks ? "Hide tasks" : "Show tasks"}
+            >
+              Tasks
+            </button>
+            <button
+              type="button"
+              className={`cal-toggle cal-toggle-pages${showPages ? " on" : ""}`}
+              aria-pressed={showPages}
+              onClick={toggleShowPages}
+              title={showPages ? "Hide pages in day cells" : "Show pages in day cells"}
+            >
+              {showPages ? "Hide pages" : "Show pages"}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -368,6 +372,7 @@ function DayCell({
       <button
         type="button"
         className="cal-daynum"
+        aria-current={today ? "date" : undefined}
         onClick={(e) => {
           e.stopPropagation();
           if (opens) onOpen();

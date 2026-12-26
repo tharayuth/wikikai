@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { useListProjectModulesQuery, useListProjectTasksQuery } from "../store/api";
 import { isOverdue, todayLocal } from "../lib/calendarGrid";
-import { addTarget, filterTasks, sortTasks, tasksInModule, type TaskFilter, type TaskSortKey } from "../lib/taskBoard";
+import { LOCKED_COLUMN_TITLES, addTarget, filterTasks, sortTasks, tasksInModule, type TaskFilter, type TaskSortKey } from "../lib/taskBoard";
+import { TaskStatusIcon } from "./TaskStatusIcon";
+import { ProjectViewIcon } from "./ProjectViewIcon";
 import { TaskQuickAdd } from "./TaskQuickAdd";
 
 const COLUMNS: { key: TaskSortKey; label: string }[] = [
@@ -69,7 +71,10 @@ export function TaskListView({ projectId, moduleId, filter, onOpenTask }: Props)
       {isLoading ? (
         <p className="task-loading">Loading tasks…</p>
       ) : rows.length === 0 ? (
-        <p className="task-loading">No tasks to show.</p>
+        <div className="project-empty-state">
+          <ProjectViewIcon view="list" size={28} />
+          <p>No tasks to show.</p>
+        </div>
       ) : (
         <div className="task-list-scroll">
           <table>
@@ -95,8 +100,8 @@ export function TaskListView({ projectId, moduleId, filter, onOpenTask }: Props)
             <tbody>
               {rows.map((t) => (
                 <tr key={t.id} className={t.archived ? "archived" : undefined}>
-                  <td>T{t.id}</td>
-                  <td>
+                  <td className="task-list-id">T{t.id}</td>
+                  <td className="task-list-subject">
                     <button type="button" className="task-list-title" onClick={() => onOpenTask(t.id)}>
                       {t.title}
                     </button>
@@ -107,14 +112,38 @@ export function TaskListView({ projectId, moduleId, filter, onOpenTask }: Props)
                     )}
                     {t.archived && <span className="task-list-archived-tag">Archived</span>}
                   </td>
-                  <td>{t.status}</td>
-                  <td>{t.assignee?.display_name ?? ""}</td>
-                  <td className={isOverdue(t, today) ? "task-overdue" : undefined}>{t.due_date ?? ""}</td>
-                  <td title={t.updated_at}>{t.updated_at.slice(0, 10)}</td>
+                  <td>
+                    <span className={`task-status status-${t.status}`}>
+                      <TaskStatusIcon status={t.status} />
+                      {LOCKED_COLUMN_TITLES[t.status]}
+                    </span>
+                  </td>
+                  <td>
+                    {t.assignee ? (
+                      <span className="task-card-assignee" title={t.assignee.display_name}>
+                        <span className="task-card-avatar" aria-hidden="true">
+                          {Array.from(t.assignee.display_name.trim())[0]?.toLocaleUpperCase()}
+                        </span>
+                        <span className="task-card-assignee-name">{t.assignee.display_name}</span>
+                      </span>
+                    ) : <span className="task-list-muted">Unassigned</span>}
+                  </td>
+                  <td>
+                    {t.due_date ? (
+                      <time dateTime={t.due_date} className={`task-card-due${isOverdue(t, today) ? " task-overdue" : ""}`}>
+                        <ProjectViewIcon view="calendar" size={13} />{t.due_date}
+                      </time>
+                    ) : <span className="task-list-muted">—</span>}
+                  </td>
+                  <td className="task-list-muted" title={t.updated_at}>{t.updated_at.slice(0, 10)}</td>
                   <td>{t.column}</td>
                   <td>{t.milestone ?? ""}</td>
                   {moduleId === null && <td>{t.module}</td>}
-                  <td>{t.labels.join(", ")}</td>
+                  <td>
+                    <div className="task-card-labels">
+                      {t.labels.map((label) => <span key={label}>{label}</span>)}
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

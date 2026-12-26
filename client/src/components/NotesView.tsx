@@ -38,7 +38,7 @@ import {
 } from "../lib/notes";
 import { ChecklistEditor, NoteIcon, NoteModal, NotePalette } from "./NoteEditor";
 
-/** Matches `grid-auto-rows` and the gap in `.note-grid`. */
+/** Matches `grid-auto-rows`; each span reserves a vertical gap below its card. */
 const GRID_ROW_PX = 8;
 const GRID_GAP_PX = 12;
 /** How many open items a card shows before "+N more". */
@@ -120,7 +120,7 @@ export function NotesView({ projectId, noteId, onOpenNote }: Props): JSX.Element
   return (
     <div className="notes-view">
       <div className="notes-toolbar">
-        <div className="module-bar-tabs" role="tablist" aria-label="Note states">
+        <div className="project-segments" role="tablist" aria-label="Note states">
           {STATES.map((s) => (
             <button
               key={s.state}
@@ -130,6 +130,7 @@ export function NotesView({ projectId, noteId, onOpenNote }: Props): JSX.Element
               className={state === s.state ? "active" : undefined}
               onClick={() => setState(s.state)}
             >
+              <NoteIcon name={s.state === "active" ? "note" : s.state === "archived" ? "archive" : "trash"} />
               {s.label}
             </button>
           ))}
@@ -164,15 +165,18 @@ export function NotesView({ projectId, noteId, onOpenNote }: Props): JSX.Element
       {isLoading ? (
         <p className="task-loading">Loading notes…</p>
       ) : shown.length === 0 ? (
-        <p className="notes-empty">
-          {query.trim() || label !== null
-            ? "No notes match."
-            : state === "active"
-              ? "Notes you add appear here."
-              : state === "archived"
-                ? "Archived notes appear here."
-                : "No notes in the trash."}
-        </p>
+        <div className="notes-empty project-empty-state">
+          <NoteIcon name={state === "active" ? "note" : state === "archived" ? "archive" : "trash"} />
+          <p>
+            {query.trim() || label !== null
+              ? "No notes match."
+              : state === "active"
+                ? "Notes you add appear here."
+                : state === "archived"
+                  ? "Archived notes appear here."
+                  : "No notes in the trash."}
+          </p>
+        </div>
       ) : (
         <DndContext
           sensors={sensors}
@@ -183,7 +187,7 @@ export function NotesView({ projectId, noteId, onOpenNote }: Props): JSX.Element
         >
           {pinned.length > 0 && (
             <>
-              <h3 className="notes-section">Pinned</h3>
+              <h3 className="notes-section"><NoteIcon name="pin" />Pinned</h3>
               <NoteGrid notes={pinned} {...cardProps} />
             </>
           )}
@@ -474,6 +478,7 @@ function NoteComposer({ projectId }: { projectId: number }): JSX.Element {
   if (!open) {
     return (
       <div className="note-composer collapsed">
+        <span className="note-composer-icon"><NoteIcon name="note" /></span>
         <button type="button" className="note-composer-open" onClick={() => setOpen(true)}>
           Take a note…
         </button>

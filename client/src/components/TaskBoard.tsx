@@ -44,6 +44,7 @@ import {
   type TaskFilter,
 } from "../lib/taskBoard";
 import { BoardMenu, NameForm } from "./BoardControls";
+import { TaskStatusIcon } from "./TaskStatusIcon";
 import { TaskQuickAdd } from "./TaskQuickAdd";
 import { ProjectViewIcon } from "./ProjectViewIcon";
 
@@ -218,7 +219,7 @@ function Column({
         </SortableContext>
         {total === 0 && (
           <div className="task-column-empty">
-            <span className="task-column-empty-icon"><StatusIcon status={column.status} /></span>
+            <span className="task-column-empty-icon"><TaskStatusIcon status={column.status} /></span>
             <span>{allCount > 0 ? "No matching tasks" : "No tasks yet"}</span>
             <small>{emptyHint}</small>
           </div>
@@ -264,7 +265,7 @@ function ColumnHeader({
     return (
       <header className="task-column-header">
         <span className="task-column-name">
-          <StatusIcon status={column.status} />
+          <TaskStatusIcon status={column.status} />
           {column.name}
         </span>
         <span className="task-column-tools">
@@ -321,7 +322,7 @@ function ColumnHeader({
   return (
     <header className="task-column-header">
       <span className="task-column-name">
-        <StatusIcon status={column.status} />
+        <TaskStatusIcon status={column.status} />
         <span>{column.name}<small>{statusName}</small></span>
       </span>
       <span className="task-column-tools">
@@ -342,21 +343,6 @@ function ColumnHeader({
   );
 }
 
-function StatusIcon({ status }: { status: BoardStatus }): JSX.Element {
-  return (
-    <svg
-      className="task-status-icon"
-      width="16" height="16" viewBox="0 0 24 24"
-      fill="none" stroke="currentColor" strokeWidth="2"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-    >
-      {status === "todo" && <circle cx="12" cy="12" r="8" strokeDasharray="3 4" />}
-      {status === "doing" && <><circle cx="12" cy="12" r="8" opacity=".3" /><path d="M12 4a8 8 0 0 1 0 16" strokeWidth="3" /></>}
-      {status === "review" && <><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></>}
-      {status === "done" && <><circle cx="12" cy="12" r="8" /><path d="m8 12 3 3 5-6" /></>}
-    </svg>
-  );
-}
 
 function LockIcon(): JSX.Element {
   return (

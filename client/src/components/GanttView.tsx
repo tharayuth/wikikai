@@ -12,6 +12,7 @@ import {
   type Milestone,
   type TaskRow,
 } from "../store/api";
+import { ProjectViewIcon } from "./ProjectViewIcon";
 import { isOverdue, todayLocal } from "../lib/calendarGrid";
 import { openDatePicker } from "../lib/datePicker";
 import {
@@ -187,7 +188,7 @@ export function GanttView({ projectId, moduleId, filter, onOpenTask }: Props): J
   return (
     <div className="gantt-view">
       <div className="gantt-toolbar">
-        <div className="module-bar-tabs" role="group" aria-label="Zoom">
+        <div className="project-segments" role="group" aria-label="Zoom">
           {(Object.keys(GANTT_ZOOMS) as GanttZoom[]).map((z) => (
             <button
               key={z}
@@ -295,7 +296,12 @@ export function GanttView({ projectId, moduleId, filter, onOpenTask }: Props): J
               </div>
             </div>
 
-            {groups.length === 0 && <p className="gantt-empty">No tasks to show.</p>}
+            {groups.length === 0 && (
+              <div className="gantt-empty project-empty-state">
+                <ProjectViewIcon view="gantt" size={28} />
+                <p>No tasks to show.</p>
+              </div>
+            )}
 
             {groups.map((group) => (
               <div key={group.key} role="group" aria-label={group.name}>
