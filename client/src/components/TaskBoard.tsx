@@ -45,6 +45,7 @@ import {
 } from "../lib/taskBoard";
 import { BoardMenu, NameForm } from "./BoardControls";
 import { TaskQuickAdd } from "./TaskQuickAdd";
+import { ProjectViewIcon } from "./ProjectViewIcon";
 
 interface Props {
   projectId: number;
@@ -192,8 +193,15 @@ function Column({
   onShowMore?: () => void;
 }): JSX.Element {
   const { setNodeRef, isOver } = useDroppable({ id: column.key });
+  const emptyHint = allCount > 0
+    ? "Try another assignee or label"
+    : !canEdit
+      ? "Tasks in this stage will appear here"
+      : column.status === "todo"
+        ? "Add a task below to get started"
+        : "Drag a task here when it’s ready";
   return (
-    <section className={`task-column${isOver ? " over" : ""}`} aria-label={column.name}>
+    <section className={`task-column status-${column.status}${isOver ? " over" : ""}`} aria-label={column.name}>
       <ColumnHeader
         column={column}
         siblings={siblings}
@@ -208,6 +216,13 @@ function Column({
             <TaskCard key={task.id} task={task} canEdit={canEdit} onOpenTask={onOpenTask} />
           ))}
         </SortableContext>
+        {total === 0 && (
+          <div className="task-column-empty">
+            <span className="task-column-empty-icon"><StatusIcon status={column.status} /></span>
+            <span>{allCount > 0 ? "No matching tasks" : "No tasks yet"}</span>
+            <small>{emptyHint}</small>
+          </div>
+        )}
       </div>
       {onShowMore && total > tasks.length && (
         <button type="button" className="task-show-more" onClick={onShowMore}>
@@ -248,11 +263,14 @@ function ColumnHeader({
   if (column.locked) {
     return (
       <header className="task-column-header">
-        <span className={`task-column-name locked status-${column.status}`}>
-          <LockIcon />
+        <span className="task-column-name">
+          <StatusIcon status={column.status} />
           {column.name}
         </span>
-        <span className="task-column-count">{total}</span>
+        <span className="task-column-tools">
+          <span className="task-column-count">{total}</span>
+          <LockIcon />
+        </span>
       </header>
     );
   }
@@ -303,8 +321,8 @@ function ColumnHeader({
   return (
     <header className="task-column-header">
       <span className="task-column-name">
-        {column.name}
-        <small>{statusName}</small>
+        <StatusIcon status={column.status} />
+        <span>{column.name}<small>{statusName}</small></span>
       </span>
       <span className="task-column-tools">
         <span className="task-column-count">{total}</span>
@@ -321,6 +339,22 @@ function ColumnHeader({
         )}
       </span>
     </header>
+  );
+}
+
+function StatusIcon({ status }: { status: BoardStatus }): JSX.Element {
+  return (
+    <svg
+      className="task-status-icon"
+      width="16" height="16" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+    >
+      {status === "todo" && <circle cx="12" cy="12" r="8" strokeDasharray="3 4" />}
+      {status === "doing" && <><circle cx="12" cy="12" r="8" opacity=".3" /><path d="M12 4a8 8 0 0 1 0 16" strokeWidth="3" /></>}
+      {status === "review" && <><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></>}
+      {status === "done" && <><circle cx="12" cy="12" r="8" /><path d="m8 12 3 3 5-6" /></>}
+    </svg>
   );
 }
 
@@ -410,7 +444,13 @@ function TaskCard({
     opacity: isDragging ? 0.4 : undefined,
   };
   return (
-    <article ref={setNodeRef} style={style} className="task-card" {...attributes} {...listeners}>
+    <article
+      ref={setNodeRef}
+      style={style}
+      className={`task-card${canEdit ? " draggable" : ""}${task.blocked_reason ? " is-blocked" : ""}`}
+      {...attributes}
+      {...listeners}
+    >
       <CardBody task={task} onOpen={() => onOpenTask(task.id)} />
     </article>
   );
@@ -421,32 +461,51 @@ function CardBody({ task, onOpen }: { task: TaskRow; onOpen?: () => void }): JSX
   return (
     <>
       <div className="task-card-head">
-        <button
-          type="button"
-          className="task-card-title"
-          onClick={onOpen}
-          // Enter here opens the task. Without this, the card's keyboard drag
-          // handler would take the key first.
-          onKeyDown={(e) => e.stopPropagation()}
-        >
-          <span className="task-card-id">T{task.id}</span> {task.title}
-        </button>
+        <span className="task-card-id">T{task.id}</span>
         {task.blocked_reason && (
           <span className="task-card-blocked" title={task.blocked_reason}>
             Blocked
           </span>
         )}
       </div>
-      <div className="task-card-meta">
-        {task.assignee && <span>{task.assignee.display_name}</span>}
-        {task.due_date && <span className={overdue ? "task-overdue" : undefined}>{task.due_date}</span>}
-        {task.milestone && <span className="task-card-milestone">◆ {task.milestone}</span>}
-      </div>
+      <button
+        type="button"
+        className="task-card-title"
+        aria-label={`T${task.id}: ${task.title}`}
+        onClick={onOpen}
+        // Enter here opens the task instead of starting a keyboard drag.
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        {task.title}
+      </button>
       {task.labels.length > 0 && (
         <div className="task-card-labels">
           {task.labels.map((l) => (
             <span key={l}>{l}</span>
           ))}
+        </div>
+      )}
+      {task.milestone && <span className="task-card-milestone">◆ {task.milestone}</span>}
+      {(task.assignee || task.due_date) && (
+        <div className="task-card-meta">
+          {task.assignee && (
+            <span className="task-card-assignee" title={task.assignee.display_name}>
+              <span className="task-card-avatar" aria-hidden="true">
+                {Array.from(task.assignee.display_name.trim())[0]?.toLocaleUpperCase()}
+              </span>
+              <span className="task-card-assignee-name">{task.assignee.display_name}</span>
+            </span>
+          )}
+          {task.due_date && (
+            <time
+              dateTime={task.due_date}
+              className={`task-card-due${overdue ? " task-overdue" : ""}`}
+              title={overdue ? `Overdue · ${task.due_date}` : `Due ${task.due_date}`}
+            >
+              <ProjectViewIcon view="calendar" size={13} />
+              {task.due_date}
+            </time>
+          )}
         </div>
       )}
     </>

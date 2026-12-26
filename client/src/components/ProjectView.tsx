@@ -77,7 +77,7 @@ export function ProjectView({
   );
 
   return (
-    <section className="viewer project-view">
+    <section className={`viewer project-view${view === "board" ? " project-view-board" : ""}`}>
       <div className="project-tabs" role="tablist" aria-label="Project views">
         {(notesApp ? NOTES_APP_TABS : PROJECT_VIEWS).map((tab) => (
           <button
