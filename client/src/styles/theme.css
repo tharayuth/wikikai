@@ -5939,26 +5939,28 @@ button.ki-id-badge::after {
 .calendar-view {
   min-height: 0;
   display: flex; flex-direction: column;
-  padding: 18px 20px 24px;
-  gap: 16px;
+  padding: 8px 12px 12px;
+  gap: 8px;
   background: var(--bg);
 }
 .cal-header {
   flex: none;
   display: flex; align-items: center; justify-content: space-between;
-  gap: 16px; flex-wrap: wrap;
-  padding: 18px 20px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-  box-shadow: var(--shadow);
+  gap: 8px; flex-wrap: wrap;
+  padding: 0;
 }
-.cal-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cal-title {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 10px; min-width: 0;
+}
 .cal-project { font-weight: 500; color: var(--text-2); font-size: 13px; overflow-wrap: anywhere; }
 .cal-stats { font-size: 12px; color: var(--text-3); }
-.cal-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.cal-controls {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+}
 .cal-nav { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .cal-nav button { white-space: nowrap; }
 .cal-nav button {
-  min-width: 36px; height: 34px; padding: 0 12px;
+  min-width: 24px; height: 24px; padding: 0 8px;
   border: 1px solid var(--border); border-radius: var(--radius-sm);
   background: var(--surface); color: var(--text);
   font: inherit; font-size: 13px; cursor: pointer;
@@ -5976,14 +5978,14 @@ button.ki-id-badge::after {
 .cal-nav .cal-toggle.on {
   background: var(--accent-light); border-color: var(--accent); color: var(--accent-strong);
 }
-.cal-month { font-size: 24px; font-weight: 600; color: var(--text); margin: 0; line-height: 1.4; }
+.cal-month { font-size: 18px; font-weight: 600; color: var(--text); margin: 0; line-height: 1.4; }
 .cal-month-nav button[aria-label] { font-size: 22px; line-height: 1; }
 
 .cal-grid {
   flex: 1;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  min-height: 620px;
+  min-height: 480px;
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow);
@@ -5995,14 +5997,14 @@ button.ki-id-badge::after {
   background: var(--surface-2);
   color: var(--text-3);
   font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em;
-  text-align: center; padding: 10px 0;
+  text-align: center; padding: 5px 0;
 }
 .cal-day {
   position: relative;
   background: var(--surface);
-  padding: 8px;
+  padding: 5px;
   min-height: 0;
-  display: flex; flex-direction: column; gap: 6px;
+  display: flex; flex-direction: column; gap: 3px;
   overflow: hidden;
 }
 .cal-day.opens { cursor: pointer; }
@@ -6020,7 +6022,7 @@ button.ki-id-badge::after {
 .cal-day.outside .cal-items { opacity: .55; }
 .cal-daynum {
   flex: none; align-self: flex-start;
-  width: 28px; height: 28px; border-radius: 8px;
+  width: 24px; height: 24px; border-radius: 8px;
   border: none; background: transparent; padding: 0;
   font: inherit; font-size: 12px; font-weight: 600; color: var(--text-2);
   cursor: inherit;
@@ -6028,7 +6030,7 @@ button.ki-id-badge::after {
 .cal-day.opens .cal-daynum:hover { background: var(--surface-2); }
 .cal-day.today .cal-daynum { background: var(--accent); color: var(--accent-text); }
 .cal-count { display: none; }
-.cal-items { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+.cal-items { display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
 .cal-items > * { flex: none; }
 
 .cal-k {
@@ -6088,8 +6090,8 @@ button.ki-id-badge::after {
 
 /* Narrow screens: a cell shows only its date and a page count; tap for the day. */
 @media (max-width: 720px) {
-  .calendar-view { padding: 12px; gap: 12px; }
-  .cal-header { padding: 14px; gap: 12px; }
+  .calendar-view { padding: 8px; gap: 8px; }
+  .cal-header { padding: 0; gap: 6px; }
   .cal-controls { align-items: flex-start; }
   .cal-stats { font-size: 11px; }
   .cal-grid { min-height: 0; }
@@ -6102,7 +6104,7 @@ button.ki-id-badge::after {
     background: var(--accent-light); color: var(--accent-strong);
     font-size: 11px; font-weight: 600; text-align: center;
   }
-  .cal-month { font-size: 20px; }
+  .cal-month { font-size: 17px; }
   /* Cells never list pages at this width, so the toggle would do nothing. */
   .cal-toggle-pages { display: none; }
 }
@@ -6133,17 +6135,13 @@ button.ki-id-badge::after {
 }
 .project-view .calendar-view { flex: 1; }
 .project-tabs {
-  display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
-  padding: 8px 18px;
-  background: var(--bar-quiet);
-  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 2px; flex-wrap: nowrap;
+  flex: 1; min-width: 34px; overflow-x: auto; scrollbar-width: none; padding: 2px 0;
 }
 .project-tabs > button {
-  display: inline-flex; align-items: center; gap: 6px;
-  height: 30px; padding: 0 12px;
-  border: 1px solid transparent; border-radius: var(--radius-sm);
-  background: transparent; color: var(--text-2);
-  font: inherit; font-size: 13px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px; flex: none;
+  height: 30px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer;
 }
 .project-tabs > button:hover { background: var(--surface-2); }
 .project-tabs > button.active {
@@ -6165,20 +6163,20 @@ button.ki-id-badge::after {
 /* Small toolbars and status markers shared by the project views. */
 .project-segments {
   display: inline-flex; align-items: center; flex-wrap: wrap; gap: 3px;
-  padding: 3px; border: 1px solid var(--border); border-radius: 9px;
+  padding: 2px; border: 1px solid var(--border); border-radius: 9px;
   background: var(--surface-2);
 }
 .project-segments button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 32px; padding: 4px 12px;
+  min-height: 26px; padding: 2px 9px;
   border: 1px solid transparent; border-radius: 6px;
   background: transparent; color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer;
 }
 .project-segments button:hover { color: var(--text); background: var(--surface); }
 .project-segments button.active { color: var(--accent-strong); background: var(--surface); border-color: var(--border); box-shadow: var(--shadow); font-weight: 600; }
 .project-empty-state {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
-  min-height: 180px; padding: 32px 20px; border: 1px dashed var(--border-strong); border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-height: 100px; padding: 16px; border: 1px dashed var(--border-strong); border-radius: 12px;
   background: var(--surface); color: var(--text-3); font-size: 13px; text-align: center;
 }
 .project-empty-state > svg { width: 28px; height: 28px; color: var(--accent); }
@@ -6189,20 +6187,21 @@ button.ki-id-badge::after {
 .task-status.status-done { --column-color: var(--green-text); color: var(--green-text); background: var(--green-light); }
 .project-view :is(button, input, select, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .project-view input[type="checkbox"] { accent-color: var(--accent); }
-.task-list-toolbar .task-quick-add :is(input, button) { min-height: 36px; border-radius: 7px; }
+.task-list-toolbar .task-quick-add :is(input, button) { min-height: 30px; border-radius: 7px; }
 .task-list-toolbar .task-quick-add button:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
-/* Consistent spacing for the module selector in every project view. */
-.project-view > .module-bar { padding: 14px 20px 0; gap: 8px; }
-.project-view > .module-bar .module-bar-tabs { gap: 6px; }
-.project-view > .module-bar .module-bar-tabs button { padding: 5px 12px; }
-.project-view .task-filters select { max-width: 180px; }
+/* Module selection and filters share the row above the active panel. */
+.project-toolbar { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding: 6px 12px 0; flex: none; }
+.project-toolbar .module-bar { padding: 0; gap: 6px; min-width: 0; flex: 1 1 240px; }
+.project-toolbar .module-bar-tabs { gap: 4px; }
+.project-toolbar .module-bar-tabs button { padding: 2px 9px; }
+.project-view .task-filters select { max-width: 160px; }
 .task-board {
   flex: 1;
   min-height: 0;
   display: flex;
-  gap: 14px;
-  padding: 18px 20px 24px;
+  gap: 10px;
+  padding: 8px 12px 12px;
   overflow: auto;
   align-items: flex-start;
   scrollbar-width: thin;
@@ -6213,8 +6212,8 @@ button.ki-id-badge::after {
   --column-tint: var(--blue-light);
   flex: 1 0 250px;
   min-width: 0;
-  display: flex; flex-direction: column; gap: 12px;
-  padding: 12px;
+  display: flex; flex-direction: column; gap: 7px;
+  padding: 8px;
   background: color-mix(in srgb, var(--surface-2) 80%, var(--column-tint));
   border: 1px solid var(--border);
   border-top: 3px solid color-mix(in srgb, var(--column-color) 55%, var(--border));
@@ -6230,7 +6229,7 @@ button.ki-id-badge::after {
 }
 .task-column-header {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  min-height: 28px; padding: 0 2px 2px;
+  min-height: 24px; padding: 0 2px;
   font-size: 13px; font-weight: 600;
 }
 .task-column-count {
@@ -6251,20 +6250,20 @@ button.ki-id-badge::after {
 .task-column-lock { flex: none; color: var(--text-3); }
 .task-column-empty {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  min-height: 150px; padding: 20px 10px;
+  min-height: 84px; padding: 10px;
   border: 1px dashed var(--border-strong); border-radius: var(--radius);
   color: var(--text-2); text-align: center; font-size: 12px;
   pointer-events: none;
 }
 .task-column-empty-icon {
   display: flex; align-items: center; justify-content: center;
-  width: 32px; height: 32px; margin-bottom: 6px;
+  width: 24px; height: 24px; margin-bottom: 0;
   border-radius: 10px; background: var(--column-tint);
 }
 .task-column-empty small { color: var(--text-3); font-size: 11px; line-height: 1.5; }
 .task-add-column {
   flex: none;
-  padding: 12px 16px;
+  padding: 8px 12px;
   background: color-mix(in srgb, var(--surface) 60%, transparent);
   border: 1px dashed var(--border-strong);
   border-radius: 12px;
@@ -6276,7 +6275,7 @@ button.ki-id-badge::after {
 .task-add-column:hover { color: var(--accent-strong); border-color: var(--accent); background: var(--accent-light); }
 .task-add-column-form {
   flex: none; width: 250px;
-  padding: 12px;
+  padding: 8px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -6286,10 +6285,9 @@ button.ki-id-badge::after {
   outline: 2px solid var(--accent); outline-offset: 3px;
 }
 @media (max-width: 640px) {
-  .project-view > .module-bar { padding: 10px 12px 0; }
   .project-view .task-filters { margin-left: 0; }
   .project-view .task-filters select { max-width: 140px; }
-  .task-board { gap: 12px; padding: 12px; }
+  .task-board { gap: 7px; padding: 8px; }
   .task-column { flex: 0 0 280px; max-width: 85vw; }
 }
 
@@ -6340,10 +6338,10 @@ button.ki-id-badge::after {
 }
 
 /* ─── Gantt ─── */
-.gantt-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 18px 20px 24px; }
-.gantt-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+.gantt-view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px; }
+.gantt-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .gantt-tool {
-  min-height: 34px; padding: 5px 12px;
+  min-height: 28px; padding: 2px 9px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -6357,7 +6355,7 @@ button.ki-id-badge::after {
 .gantt-tool.danger { color: var(--red-text); }
 .gantt-option { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 12px; }
 .gantt-option select {
-  min-height: 34px; padding: 4px 8px;
+  min-height: 28px; padding: 2px 6px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -6367,7 +6365,7 @@ button.ki-id-badge::after {
 .gantt-warning { color: var(--red-text); font-size: 12px; }
 .gantt-panel {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  padding: 14px;
+  padding: 8px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -6411,10 +6409,10 @@ button.ki-id-badge::after {
 }
 .gantt-corner { z-index: 7; color: var(--text-2); font-weight: 600; background: var(--bar-quiet); }
 .gantt-timescale { flex: none; position: relative; }
-.gantt-months, .gantt-ticks { position: relative; height: 26px; background: var(--bar-quiet); }
+.gantt-months, .gantt-ticks { position: relative; height: 21px; background: var(--bar-quiet); }
 .gantt-months span, .gantt-ticks span {
   position: absolute; top: 0; box-sizing: border-box;
-  height: 100%; line-height: 26px;
+  height: 100%; line-height: 21px;
   white-space: nowrap; overflow: hidden;
   color: var(--text-2); font-size: 11px;
 }
@@ -6422,7 +6420,7 @@ button.ki-id-badge::after {
 .gantt-ticks span { padding-left: 2px; color: var(--text-3); font-size: 10px; }
 
 .gantt-body { position: relative; }
-.gantt-row { display: flex; min-height: 42px; border-bottom: 1px solid var(--border); }
+.gantt-row { display: flex; min-height: 32px; border-bottom: 1px solid var(--border); }
 .gantt-row:not(.gantt-group):hover > .gantt-label,
 .gantt-row:not(.gantt-group):hover > .gantt-track { background: var(--bar-quiet); }
 .gantt-track { flex: none; position: relative; }
@@ -6431,10 +6429,10 @@ button.ki-id-badge::after {
 .gantt-group .gantt-label { background: var(--surface-2); color: var(--text); font-weight: 600; }
 .gantt-group .gantt-track { background: var(--surface-2); }
 .gantt-group-count { flex: none; margin-left: auto; padding: 0 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-2); font-size: 11px; font-weight: 500; }
-.gantt-milestones { min-height: 46px; }
+.gantt-milestones { min-height: 34px; }
 .gantt-milestones .gantt-label { color: var(--text-2); font-weight: 600; justify-content: space-between; }
 .gantt-add-milestone {
-  flex: none; width: 26px; height: 26px; padding: 0;
+  flex: none; width: 24px; height: 24px; padding: 0;
   background: var(--accent-light);
   border: 1px solid var(--border); border-radius: 50%;
   color: var(--text-2);
@@ -6475,7 +6473,7 @@ button.ki-id-badge::after {
 .gantt-line-milestone.state-late { border-left-color: var(--red-text); }
 
 .gantt-bar {
-  position: absolute; top: 7px; bottom: 7px; z-index: 2;
+  position: absolute; top: 4px; bottom: 4px; z-index: 2;
   box-sizing: border-box; min-width: 4px;
   display: flex; align-items: center;
   border: 1px solid; border-radius: 7px;
@@ -6524,23 +6522,23 @@ button.ki-id-badge::after {
 .task-card-milestone { color: var(--text-2); }
 
 /* ─── Notes ─── */
-.notes-view { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px 24px; }
-.notes-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
+.notes-view { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 12px; }
+.notes-toolbar { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; }
 .notes-search {
-  flex: 0 1 280px; min-width: 120px; margin-left: auto;
-  height: 36px; padding: 6px 12px;
+  flex: 1 1 160px; min-width: 120px; max-width: 260px;
+  height: 30px; padding: 4px 9px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text);
   font: inherit; font-size: 13px;
 }
-.notes-labels { margin-top: 12px; gap: 6px; }
+.notes-labels { margin-top: 0; gap: 4px; }
 .notes-labels button { max-width: 100%; overflow-wrap: anywhere; }
-.notes-empty { padding: 40px 0; color: var(--text-3); text-align: center; }
+.notes-empty { padding: 20px 0; color: var(--text-3); text-align: center; }
 .notes-section {
   display: flex; align-items: center; gap: 7px;
-  margin: 24px 0 10px;
+  margin: 10px 0 4px;
   color: var(--text-2);
   font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
 }
@@ -6555,21 +6553,22 @@ button.ki-id-badge::after {
 .color-purple { --note-bg: var(--purple-light); }
 
 .note-composer {
-  max-width: 620px; margin: 24px auto 20px;
-  padding: 16px;
+  flex: 1 1 240px; min-width: 0; margin: 0;
+  padding: 10px;
   background: var(--note-bg, var(--surface));
   border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: var(--shadow-md);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
 }
+.note-composer:not(.collapsed) { flex-basis: 100%; order: 1; }
 .note-composer:focus-within { border-color: var(--accent); }
-.note-composer-icon { display: flex; padding: 10px; border-radius: 9px; background: var(--accent-light); color: var(--accent-strong); }
-.note-composer.collapsed { display: flex; align-items: center; gap: 4px; padding: 10px; }
+.note-composer-icon { display: flex; padding: 4px; border-radius: 5px; background: var(--accent-light); color: var(--accent-strong); }
+.note-composer.collapsed { display: flex; align-items: center; gap: 4px; padding: 0 5px; min-height: 32px; }
 .note-composer-open {
-  flex: 1; padding: 8px 10px;
+  flex: 1; min-width: 0; padding: 3px 5px;
   background: none; border: none;
   color: var(--text-3);
-  font: inherit; font-size: 14px; text-align: left;
+  font: inherit; font-size: 12px; text-align: left;
   cursor: text;
 }
 .note-composer textarea, .note-modal textarea {
@@ -6586,13 +6585,13 @@ button.ki-id-badge::after {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   grid-auto-rows: 8px;
-  column-gap: 16px;
-  margin-top: 12px;
+  column-gap: 10px;
+  margin-top: 6px;
 }
 .note-cell { min-width: 0; }
 .note-card {
   position: relative;
-  padding: 16px 16px 44px;
+  padding: 10px 12px 32px;
   background: var(--note-bg, var(--surface));
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -6606,18 +6605,18 @@ button.ki-id-badge::after {
 .note-card.dragging { opacity: .4; }
 .note-card.drop-target { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .note-card-overlay { box-shadow: var(--shadow-md); cursor: grabbing; }
-.note-card-title { margin: 0 24px 10px 0; font-size: 15px; font-weight: 600; color: var(--text); }
+.note-card-title { margin: 0 24px 5px 0; font-size: 14px; font-weight: 600; color: var(--text); }
 .note-card-text {
   margin: 0 0 6px;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 14;
   overflow: hidden;
   white-space: pre-wrap;
-  color: var(--text-2); font-size: 13px; line-height: 1.65;
+  color: var(--text-2); font-size: 13px; line-height: 1.5;
 }
 .note-card-text a { color: var(--accent); }
 .note-card-empty { margin: 0; color: var(--text-3); font-size: 13px; }
 .note-card-items { margin: 0 0 6px; padding: 0; list-style: none; font-size: 13px; color: var(--text); }
-.note-card-items li { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; line-height: 1.5; }
+.note-card-items li { display: flex; align-items: flex-start; gap: 6px; padding: 2px 0; line-height: 1.5; }
 .note-card-items input { accent-color: var(--accent); }
 .note-card-items input { margin: 2px 0 0; flex: none; }
 .note-card-more { color: var(--text-3); font-size: 12px; }
@@ -6631,9 +6630,9 @@ button.ki-id-badge::after {
 }
 .note-tool:hover { background: var(--surface-2); color: var(--text); }
 .note-tool.active { color: var(--accent); }
-.note-pin { position: absolute; top: 8px; right: 8px; }
+.note-pin { position: absolute; top: 4px; right: 4px; }
 .note-card-tools {
-  position: absolute; left: 10px; bottom: 7px;
+  position: absolute; left: 8px; bottom: 2px;
   display: flex; align-items: center; gap: 2px;
 }
 /* Keep's quiet card: tools appear on hover. Touch screens have no hover, so they
@@ -6772,10 +6771,10 @@ button.ki-id-badge::after {
 }
 .board-name-form button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .board-name-form button:disabled { opacity: .5; cursor: default; }
-.task-column-cards { display: flex; flex-direction: column; gap: 10px; min-height: 48px; }
+.task-column-cards { display: flex; flex-direction: column; gap: 6px; min-height: 48px; }
 .task-card {
-  display: flex; flex-direction: column; gap: 10px;
-  padding: 14px;
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 10px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 9px;
@@ -6785,9 +6784,11 @@ button.ki-id-badge::after {
 }
 .task-card.draggable { cursor: grab; }
 .task-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); }
-.task-card.is-blocked { border-left: 3px solid var(--red-text); padding-left: 12px; }
+.task-card.is-blocked { border-left: 3px solid var(--red-text); padding-left: 8px; }
 .task-card-overlay { cursor: grabbing; border-color: var(--accent); box-shadow: var(--shadow-md); }
-.task-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.task-card-tags {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px;
+}
 .task-card-id { font: 10px var(--mono); color: var(--text-3); letter-spacing: .03em; }
 .task-card-blocked {
   flex: none;
@@ -6800,20 +6801,20 @@ button.ki-id-badge::after {
   min-width: 0; width: 100%;
   padding: 0; border: none; background: transparent;
   color: var(--text); text-align: left;
-  font: inherit; font-size: 14px; font-weight: 600; line-height: 1.55;
+  font: inherit; font-size: 13px; font-weight: 600; line-height: 1.45;
   cursor: pointer; overflow-wrap: anywhere;
 }
 .task-card-title:hover { color: var(--accent-strong); }
 .task-card-meta {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-  margin-top: 2px; padding-top: 10px; border-top: 1px solid var(--border);
+  margin-top: 0;
   font-size: 11px; color: var(--text-2);
 }
 .task-card-assignee { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
 .task-card-assignee-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .task-card-avatar {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 23px; height: 23px; border-radius: 50%;
+  width: 20px; height: 20px; border-radius: 50%;
   background: var(--accent-light); color: var(--accent-strong); font-size: 11px; font-weight: 600;
 }
 .task-card-due {
@@ -6822,9 +6823,9 @@ button.ki-id-badge::after {
 }
 .task-overdue { color: var(--red); font-weight: 600; }
 .task-card-due.task-overdue { background: var(--red-light); color: var(--red-text); }
-.task-card-labels { display: flex; flex-wrap: wrap; gap: 5px; }
+.task-card-labels { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; max-width: 100%; }
 .task-card-labels span {
-  max-width: 100%; padding: 2px 7px;
+  max-width: 100%; padding: 1px 6px;
   border: 1px solid var(--border); border-radius: 5px;
   background: var(--surface-2); color: var(--text-2);
   font-size: 10.5px; line-height: 1.5; overflow-wrap: anywhere;
@@ -6852,9 +6853,9 @@ button.ki-id-badge::after {
 }
 .task-quick-add button:disabled { color: var(--text-3); cursor: default; }
 .task-column .task-quick-add { padding-top: 2px; }
-.task-column .task-quick-add input { height: 36px; border-radius: 7px; font-size: 12px; }
+.task-column .task-quick-add input { height: 30px; border-radius: 7px; font-size: 12px; }
 .task-column .task-quick-add button {
-  height: 36px; border-radius: 7px; font-size: 12px;
+  height: 30px; border-radius: 7px; font-size: 12px;
   border-color: var(--accent); background: var(--accent); color: var(--accent-text);
 }
 .task-column .task-quick-add button:disabled {
@@ -6865,13 +6866,13 @@ button.ki-id-badge::after {
 }
 
 
-.task-list { flex: 1; min-height: 0; padding: 18px 20px 24px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.task-list-toolbar { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
+.task-list { flex: 1; min-height: 0; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.task-list-toolbar { display: flex; align-items: center; gap: 6px 12px; flex-wrap: wrap; }
 .task-list-toolbar .task-quick-add { flex: 1 1 280px; max-width: 520px; }
 .task-list-archived { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-2); }
 .task-list-scroll { min-height: 0; overflow: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
 .task-list table { width: 100%; border-collapse: collapse; font-size: 13px; }
-.task-list th, .task-list td { padding: 13px 14px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.task-list th, .task-list td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
 .task-list th { position: sticky; top: 0; z-index: 1; background: var(--bar-quiet); }
 .task-list tbody tr:hover { background: var(--bar-quiet); }
 .task-list tbody tr:last-child td { border-bottom: 0; }
@@ -6975,7 +6976,7 @@ input[type="date"]:not(:disabled)::-webkit-calendar-picker-indicator { cursor: p
 .notes-app-home { flex: none; display: flex; padding: 6px; border-radius: var(--radius-sm); }
 .notes-app-home img { width: auto; height: 26px; }
 .notes-app-project {
-  flex: 1; min-width: 0;
+  flex: 1; min-width: 0; max-width: 260px;
   display: inline-flex; align-items: center; gap: 6px;
   min-height: 40px; padding: 0 10px;
   background: var(--bar-field);
@@ -6986,14 +6987,6 @@ input[type="date"]:not(:disabled)::-webkit-calendar-picker-indicator { cursor: p
 }
 .notes-app-project span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .notes-app-project svg { flex: none; color: var(--text-3); }
-.project-filters {
-  flex: none;
-  padding: 6px 12px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-}
-.project-filters .task-filters { margin-left: 0; }
-
 /* Choosing a project */
 .notes-app-choose { flex: 1; min-height: 0; overflow: auto; padding: 14px 12px 24px; }
 .notes-app-choose h1 { margin: 0 0 10px; color: var(--text); font-size: 17px; font-weight: 600; }
@@ -7030,24 +7023,16 @@ input[type="date"]:not(:disabled)::-webkit-calendar-picker-indicator { cursor: p
 .project-sheet .project-picker { flex: 1; min-height: 0; padding: 0 6px 10px; }
 
 @media (max-width: 760px) {
-  /* Where a thumb reaches. Order alone moves it: tabs still read before their panel. */
-  .notes-app .project-tabs {
-    order: 1; flex: none; flex-wrap: nowrap; gap: 0;
-    padding: 2px 4px;
-    border-top: 1px solid var(--border); border-bottom: none;
-  }
-  .notes-app .project-tabs > button {
-    flex: 1 1 0; min-width: 0; height: 52px; padding: 0;
-    flex-direction: column; justify-content: center; gap: 3px;
-    border: none;
-    font-size: 11px;
-  }
-  .notes-app .project-tabs > button svg { width: 20px; height: 20px; }
-  .notes-app .project-tabs > button.active { background: none; color: var(--accent-strong); font-weight: 600; }
+  .notes-app-bar { padding: 4px 6px; gap: 4px; }
+  .notes-app-project { max-width: 150px; min-height: 32px; font-size: 12px; }
+  .notes-app-home { padding: 2px; }
+  .notes-app-home img { height: 22px; }
+  .notes-app .project-tabs { flex: 0 1 auto; margin-left: auto; }
+  .notes-app .project-tabs > button { width: 30px; padding: 0; justify-content: center; }
+  .notes-app .project-tabs > button > span { display: none; }
   /* Two narrow columns show more notes at once than one wide one. */
-  .notes-app .notes-view { padding: 10px 12px 16px; }
+  .notes-app .notes-view { padding: 8px; }
   .notes-app .note-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-  .notes-app .notes-search { flex: 1 1 100%; margin-left: 0; }
 
   /* The picker rises from the bottom, within reach. */
   .project-sheet-backdrop.modal-backdrop { align-items: flex-end; }
@@ -7060,18 +7045,49 @@ input[type="date"]:not(:disabled)::-webkit-calendar-picker-indicator { cursor: p
 }
 
 @media (max-width: 640px) {
-  .task-list, .gantt-view, .notes-view { padding: 12px; }
-  .gantt-toolbar, .notes-toolbar, .task-list-toolbar { padding: 10px; gap: 10px; }
-  .notes-search { flex: 1 1 100%; margin-left: 0; }
-  .note-composer { margin: 18px auto; }
-  .note-grid { column-gap: 12px; }
-  .note-card { padding: 12px 12px 42px; }
+  .task-list, .gantt-view, .notes-view { padding: 8px; }
+  .gantt-toolbar, .notes-toolbar, .task-list-toolbar { gap: 6px; }
+  .notes-search { flex-basis: 120px; max-width: none; }
+  .note-composer { flex-basis: 180px; }
+  .note-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); column-gap: 10px; }
+  .note-card { padding: 8px 10px 32px; }
   .note-card-title { font-size: 14px; }
   .note-grid > .note-cell:only-child { grid-column: 1 / -1; }
-  .task-list th, .task-list td { padding: 12px 10px; }
+  .task-list th, .task-list td { padding: 7px 8px; }
   .task-list .task-list-subject { min-width: 200px; max-width: 260px; }
   .gantt-label { padding: 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .note-card { transition: none; }
+}
+
+/* Project tabs and search share the original header height. Only the tab strip
+   scrolls when space is tight, leaving popovers and account controls unclipped. */
+.topbar-project .topbar-right { gap: 8px; padding: 0 10px; }
+.topbar-project .topbar-controls { flex: 0 1 auto; min-width: 0; }
+.topbar-project .topbar-search { flex: 0 1 180px; min-width: 55px; }
+.topbar-project input[type="search"] { width: 100%; }
+.topbar-project .topbar-controls > :not(.topbar-search) { flex-shrink: 0; }
+.topbar-project .project-tabs > button:focus-visible,
+.notes-app-bar .project-tabs > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 1100px) {
+  .topbar-project .project-tabs > button > span { display: none; }
+  .topbar-project .project-tabs > button { width: 30px; padding: 0; justify-content: center; }
+  .topbar-project .tool-activity { max-width: 36px; padding: 2px 4px; }
+  .topbar-project .search-dropdown { position: fixed; top: var(--topbar-h); left: 8px; right: 8px; min-width: 0; max-width: none; width: auto; }
+}
+@media (max-width: 720px) {
+  .topbar-project { grid-template-columns: auto minmax(0, 1fr); }
+  .topbar-project + .main { grid-template-rows: auto minmax(0, 1fr); }
+  .topbar-project + .main .sidebar { max-height: 160px; }
+  .topbar-project + .main .sidebar-resize-handle { display: none; }
+  .topbar-project .topbar-left { gap: 3px; padding: 0 4px; }
+  .topbar-project .brand-wordmark, .topbar-project .brand-filter-label { display: none; }
+  .topbar-project .brand-filter-btn { padding: 3px 4px; }
+  .topbar-project .topbar-right { padding: 0 4px; gap: 4px; }
+  .topbar-project .topbar-controls { gap: 3px; }
+  .topbar-project .topbar-user { gap: 2px; padding: 2px; }
+  .topbar-project .topbar-user-name { max-width: 32px; }
+  .topbar-project .topbar-search { flex-basis: 100px; }
+  .project-toolbar { padding: 4px 8px 0; gap: 4px 10px; }
 }

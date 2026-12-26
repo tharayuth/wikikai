@@ -20,6 +20,7 @@ import { SearchResults } from "./SearchResults";
 import { KnowledgeInfo } from "./KnowledgeInfo";
 import { SseStatus } from "./SseStatus";
 import { ToolActivity } from "./ToolActivity";
+import { ProjectViewTabs } from "./ProjectViewTabs";
 import { BrandLogo } from "./BrandLogo";
 
 interface TopbarProps {
@@ -33,6 +34,7 @@ export function Topbar({ searchText, onSearchText, activeKid, activePid }: Topba
   const dispatch = useAppDispatch();
   const theme = useAppSelector((s) => s.ui.theme);
   const { location } = useHash();
+  const projectView = activeKid === null ? location.calendar?.view : undefined;
   const urlFilter = location.projects;
   const { data: projectList } = useListProjectsQuery();
   const [trigger, result] = useLazySearchQuery();
@@ -102,7 +104,7 @@ export function Topbar({ searchText, onSearchText, activeKid, activePid }: Topba
   }, []);
 
   return (
-    <header className="topbar">
+    <header className={`topbar${projectView ? " topbar-project" : ""}`}>
       <div className="topbar-left">
         <h1>
           <a href="/" aria-label="WikiKai — home">
@@ -127,7 +129,7 @@ export function Topbar({ searchText, onSearchText, activeKid, activePid }: Topba
       </div>
       <div className="topbar-right">
         <ToolActivity />
-        <KnowledgeInfo
+        {projectView ? <ProjectViewTabs view={projectView} /> : <KnowledgeInfo
           kid={activeKid}
           pid={activePid}
           titleSuffix={
@@ -153,11 +155,12 @@ export function Topbar({ searchText, onSearchText, activeKid, activePid }: Topba
             </button>
             </>
           }
-        />
+        />}
         <div className="topbar-controls">
           <div ref={wrapRef} className="topbar-search">
             <input
               id="search"
+              aria-label="Search"
               type="search"
               placeholder="Search · Text / &N / #N / @N"
               value={searchText}

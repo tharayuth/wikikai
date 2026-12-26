@@ -446,14 +446,6 @@ function CardBody({ task, onOpen }: { task: TaskRow; onOpen?: () => void }): JSX
   const overdue = isOverdue(task, todayLocal());
   return (
     <>
-      <div className="task-card-head">
-        <span className="task-card-id">T{task.id}</span>
-        {task.blocked_reason && (
-          <span className="task-card-blocked" title={task.blocked_reason}>
-            Blocked
-          </span>
-        )}
-      </div>
       <button
         type="button"
         className="task-card-title"
@@ -462,16 +454,19 @@ function CardBody({ task, onOpen }: { task: TaskRow; onOpen?: () => void }): JSX
         // Enter here opens the task instead of starting a keyboard drag.
         onKeyDown={(e) => e.stopPropagation()}
       >
-        {task.title}
+        <span className="task-card-id">T{task.id}</span> {task.title}
       </button>
-      {task.labels.length > 0 && (
-        <div className="task-card-labels">
-          {task.labels.map((l) => (
-            <span key={l}>{l}</span>
-          ))}
+      {(task.blocked_reason || task.labels.length > 0 || task.milestone) && (
+        <div className="task-card-tags">
+          {task.blocked_reason && <span className="task-card-blocked" title={task.blocked_reason}>Blocked</span>}
+          {task.labels.length > 0 && (
+            <div className="task-card-labels">
+              {task.labels.map((label) => <span key={label}>{label}</span>)}
+            </div>
+          )}
+          {task.milestone && <span className="task-card-milestone">◆ {task.milestone}</span>}
         </div>
       )}
-      {task.milestone && <span className="task-card-milestone">◆ {task.milestone}</span>}
       {(task.assignee || task.due_date) && (
         <div className="task-card-meta">
           {task.assignee && (

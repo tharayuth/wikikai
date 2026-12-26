@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ProjectViewTabs } from "./ProjectViewTabs";
 import { ProjectView } from "./ProjectView";
 import { NoteIcon } from "./NoteEditor";
 import { useBackdropClose } from "../hooks/useBackdropClose";
@@ -116,10 +117,11 @@ export function NotesApp({ location }: { location: CalendarLocation | null }): J
             <path d="M6 9l6 6 6-6" />
           </svg>
         </button>
+        {location && <ProjectViewTabs view={location.view} />}
       </header>
 
       {location ? (
-        <ProjectView location={location} notesApp />
+        <ProjectView location={location} />
       ) : isError ? (
         <div className="viewer-empty">
           <h2>Could not load the projects</h2>

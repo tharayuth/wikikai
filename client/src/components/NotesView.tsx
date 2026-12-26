@@ -135,6 +135,7 @@ export function NotesView({ projectId, noteId, onOpenNote }: Props): JSX.Element
             </button>
           ))}
         </div>
+        {canEdit && state === "active" && <NoteComposer projectId={projectId} />}
         <input
           type="search"
           className="notes-search"
@@ -143,24 +144,22 @@ export function NotesView({ projectId, noteId, onOpenNote }: Props): JSX.Element
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        {labels.length > 0 && (
+          <div className="module-bar-tabs notes-labels" role="group" aria-label="Filter by label">
+            {labels.map((l) => (
+              <button
+                key={l}
+                type="button"
+                aria-pressed={label === l}
+                className={label === l ? "active" : undefined}
+                onClick={() => setLabel(label === l ? null : l)}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-      {labels.length > 0 && (
-        <div className="module-bar-tabs notes-labels" role="group" aria-label="Filter by label">
-          {labels.map((l) => (
-            <button
-              key={l}
-              type="button"
-              aria-pressed={label === l}
-              className={label === l ? "active" : undefined}
-              onClick={() => setLabel(label === l ? null : l)}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {canEdit && state === "active" && <NoteComposer projectId={projectId} />}
 
       {isLoading ? (
         <p className="task-loading">Loading notes…</p>
