@@ -591,7 +591,7 @@ button.ki-id-badge::after {
      scrolling the open topic or page into view has to stop below both. This cannot
      be a scroll-margin on the rows: Chrome ignores one on an element that clips its
      own text, as a page's title does. */
-  scroll-padding: calc(var(--search-h) + 68px) 0 8px;
+  scroll-padding: calc(var(--search-h) + 72px) 0 8px;
 }
 .sidebar.has-tag-filter {
   --search-h: 89px;
@@ -811,12 +811,6 @@ button.ki-id-badge::after {
   font-size: 12px;
   text-align: left;
 }
-.sidebar-group {
-  margin-bottom: 2px;
-}
-.sidebar-group.collapsed {
-  margin-bottom: 0;
-}
 /* Sticky moved up to the header wrapper so the new "+" Add-knowledge
  * button sits in the same sticky band as the title. */
 .sidebar-group-header {
@@ -829,14 +823,36 @@ button.ki-id-badge::after {
   /* The name, its id badge and calendar, then an expanded project's icons on a
      row of their own. */
   flex-wrap: wrap;
+  padding: 2px 0;
+}
+/* The band that sets a project apart from the topics under it: grey while folded,
+   tinted while open. Drawn inside the header, whose own background stays solid and
+   hides the list scrolling under it. */
+.sidebar-group-header::before {
+  content: "";
+  position: absolute;
+  inset: 2px 8px 2px 6px;
+  z-index: -1;
+  border-radius: 8px;
+  background: var(--accent-light);
+  transition: background .12s;
+}
+.sidebar-group.collapsed .sidebar-group-header::before {
+  background: color-mix(in srgb, var(--text) 6%, var(--surface));
+}
+.sidebar-group-header:has(.sidebar-group-title:hover)::before {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+.sidebar-group.collapsed .sidebar-group-header:has(.sidebar-group-title:hover)::before {
+  background: color-mix(in srgb, var(--text) 11%, var(--surface));
 }
 .sidebar-group-title {
   font: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   line-height: 1.5;
   color: var(--text);
-  padding: 5px 4px;
+  padding: 4px;
   margin: 2px 0 2px 6px;
   border: none;
   border-radius: 6px;
@@ -849,10 +865,8 @@ button.ki-id-badge::after {
   min-width: 0;
   text-align: left;
   text-decoration: none;
-  transition: background .12s;
 }
 .sidebar-group:not(.collapsed) .sidebar-group-title { margin-bottom: 0; }
-.sidebar-group-title:hover { background: var(--surface-2); }
 .sidebar-group-title:hover .group-chevron { color: var(--text); }
 
 /* The calendar beside the name, in line with the stars of the topics below. */
@@ -865,7 +879,7 @@ button.ki-id-badge::after {
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 0 8px 4px 29px;
+  padding: 0 8px 5px 29px;
 }
 .sidebar-group-view-btn {
   flex: 0 0 auto;
@@ -883,7 +897,7 @@ button.ki-id-badge::after {
   transition: background .12s, border-color .12s, color .12s;
 }
 .sidebar-group-view-btn:hover {
-  background: var(--surface-2, var(--surface));
+  background: var(--surface);
   border-color: var(--border);
   color: var(--accent);
 }
@@ -906,7 +920,7 @@ button.ki-id-badge::after {
   font-variant-numeric: tabular-nums;
   line-height: 1.5;
   color: var(--text-3);
-  background: var(--surface-2, var(--surface));
+  background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -940,8 +954,8 @@ button.ki-id-badge::after {
   transition: transform .15s, color .12s;
 }
 .sidebar-group-title.open .group-chevron { transform: rotate(90deg); }
-.sidebar-group-body { padding-bottom: 10px; }
-/* The list reads as a tree: indent and weight give the level, not boxes. Colour is
+.sidebar-group-body { padding: 2px 0 12px; }
+/* Under its project's band the list reads as a tree: indent gives the level. Colour is
    left for what carries meaning, a tab's state and the page that is open. */
 .sidebar-row {
   display: block;
@@ -976,10 +990,10 @@ button.ki-id-badge::after {
   text-decoration: none;
 }
 /* The open topic holds its pages on a quiet panel, so the page that is open is the
-   one filled row. With its pages folded away, the topic takes the fill itself. */
+   one filled row. With its pages folded away the panel stays grey: a tinted band is
+   a project's. */
 .sidebar-row.active-row { background: var(--surface-2); }
 .sidebar-item.active { color: var(--accent-strong); }
-.sidebar-row.active-row:not(:has(.sidebar-page.active)) .sidebar-item { background: var(--accent-light); }
 .sidebar-item .ki-body {
   flex: 1;
   min-width: 0;
