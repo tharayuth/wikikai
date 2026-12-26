@@ -6,14 +6,14 @@
   color-scheme: light dark;
 
   /* Light theme tokens */
-  --bg: #e8e8e4;
+  --bg: #e5ebf3;
   --surface: #ffffff;
-  --surface-2: #f5f5f3;
-  --border: #e5e5e3;
-  --border-strong: #d4d4d2;
-  --text: #1c1c1b;
-  --text-2: #5a5a58;
-  --text-3: #8a8a88;
+  --surface-2: #f3f5fa;
+  --border: #e0e4ee;
+  --border-strong: #cad0e0;
+  --text: #1b1d24;
+  --text-2: #565b6b;
+  --text-3: #7d8296;
   --brand-ink: #071936;
   --brand-ai: #03d39d;
 
@@ -21,6 +21,18 @@
   --accent-light: #eef0ff;
   --accent-strong: #4f46e5;
   --accent-text: #ffffff;
+
+  /* The frame around the documents. The bar runs from the logo's blue to its green,
+     both pale; the sidebar sits between the bar and the white page. */
+  --bar-bg: linear-gradient(90deg, #dde2fd 0%, #dbeafb 45%, #d3f3ea 100%);
+  --bar-border: #c3cfe9;
+  --bar-quiet: #f2f5fc;
+  /* Inputs and buttons that sit on the bar or the sidebar. */
+  --bar-field: #ffffff;
+  --side-surface: #f2f5fc;
+  --side-surface-2: #e4eaf6;
+  --side-band: #d9e0fc;
+  --side-text-3: #6c7189;
 
   --blue: #2563eb;          --blue-light: #eff5ff;
   --green: #059669;         --green-light: #ecfdf5;   --green-strong: #047857;
@@ -52,14 +64,14 @@
 [data-theme="light"] { color-scheme: light; }
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #1a1a1a;
-  --surface: #232323;
-  --surface-2: #2a2a2a;
-  --border: #333333;
-  --border-strong: #404040;
-  --text: #ececec;
-  --text-2: #b3b3b3;
-  --text-3: #7a7a7a;
+  --bg: #17181e;
+  --surface: #21232b;
+  --surface-2: #292b35;
+  --border: #333645;
+  --border-strong: #434759;
+  --text: #ebecf1;
+  --text-2: #b2b5c3;
+  --text-3: #7f8397;
   --brand-ink: #ececec;
   --brand-ai: #03d39d;
 
@@ -67,6 +79,15 @@
   --accent-light: #2b2d50;
   --accent-strong: #a5b4fc;
   --accent-text: #ffffff;
+
+  --bar-bg: linear-gradient(90deg, #282b50 0%, #20324a 45%, #17372f 100%);
+  --bar-border: #373c58;
+  --bar-quiet: #23262f;
+  --bar-field: #2b2f3e;
+  --side-surface: #1f212b;
+  --side-surface-2: #292c39;
+  --side-band: #30345c;
+  --side-text-3: #888ca2;
 
   --blue-light: #1e293b;
   --green-light: #14322a;   --green-strong: #34d399;
@@ -152,8 +173,8 @@ a:hover { text-decoration: underline; }
 /* ───── Topbar (split: brand | knowledge info + controls) ───── */
 .topbar {
   height: var(--topbar-h);
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  background: var(--bar-bg);
+  border-bottom: 1px solid var(--bar-border);
   display: grid;
   grid-template-columns: var(--sidebar-w) 1fr;
   position: relative;
@@ -164,12 +185,12 @@ a:hover { text-decoration: underline; }
   align-items: center;
   gap: 10px;
   padding: 0 14px 0 18px;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--bar-border);
 }
 .brand-filter-btn {
   display: flex; align-items: center; gap: 5px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  background: var(--bar-field);
+  border: 1px solid var(--bar-border);
   color: var(--text);
   padding: 3px 10px;
   border-radius: var(--radius-sm);
@@ -299,8 +320,8 @@ a:hover { text-decoration: underline; }
 }
 .search-archived-toggle input { cursor: pointer; margin: 0; }
 .topbar input[type="search"] {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  background: var(--bar-field);
+  border: 1px solid var(--bar-border);
   border-radius: var(--radius-sm);
   padding: 5px 10px;
   font: inherit; font-size: 12.5px;
@@ -312,7 +333,7 @@ a:hover { text-decoration: underline; }
   border-color: var(--accent);
 }
 .topbar button.icon-btn {
-  background: transparent; border: 1px solid var(--border);
+  background: var(--bar-field); border: 1px solid var(--bar-border);
   width: 26px; height: 26px;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -582,6 +603,11 @@ button.ki-id-badge::after {
 
 /* ───── Sidebar ───── */
 .sidebar {
+  /* Everything inside draws on the sidebar's own shades. */
+  --surface: var(--side-surface);
+  --surface-2: var(--side-surface-2);
+  --accent-light: var(--side-band);
+  --text-3: var(--side-text-3);
   background: var(--surface);
   border-right: 1px solid var(--border);
   overflow-y: auto;
@@ -613,7 +639,7 @@ button.ki-id-badge::after {
 .sidebar-search input {
   flex: 1;
   min-width: 0;
-  background: var(--surface-2);
+  background: var(--bar-field);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 6px 10px;
@@ -651,7 +677,7 @@ button.ki-id-badge::after {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
+  background: var(--bar-field);
   border: 1px solid var(--border);
   color: var(--text-2);
   cursor: pointer;
@@ -758,7 +784,7 @@ button.ki-id-badge::after {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
+  background: var(--bar-field);
   border: 1px solid var(--border);
   color: var(--text-2);
   cursor: pointer;
@@ -782,7 +808,7 @@ button.ki-id-badge::after {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: transparent;
+  background: var(--bar-field);
   border: 1px solid var(--border);
   color: var(--text-2);
   cursor: pointer;
@@ -4035,7 +4061,11 @@ button.ki-id-badge::after {
 .login-page {
   height: 100dvh;
   overflow-y: auto;
-  background: radial-gradient(ellipse at 0% 15%, var(--accent-light), transparent 55%), var(--surface-2);
+  /* The logo's two colours, faint, over the same ground as the rest of the app. */
+  background:
+    radial-gradient(ellipse at 0% 15%, var(--accent-light), transparent 55%),
+    radial-gradient(ellipse at 100% 90%, var(--green-light), transparent 55%),
+    var(--bg);
   padding: 0 48px;
 }
 .login-shell {
@@ -5039,8 +5069,8 @@ button.ki-id-badge::after {
   align-items: center;
   gap: 12px;
   padding: 12px 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  border-bottom: 1px solid var(--bar-border);
+  background: var(--bar-bg);
   position: sticky;
   top: 0;
   z-index: 10;
@@ -5064,8 +5094,8 @@ button.ki-id-badge::after {
   text-overflow: ellipsis;
 }
 .public-theme-btn {
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  border: 1px solid var(--bar-border);
+  background: var(--bar-field);
   color: var(--text);
   border-radius: 6px;
   width: 32px;
@@ -5079,16 +5109,16 @@ button.ki-id-badge::after {
 .public-pagenav {
   padding: 8px 16px;
   border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--bar-quiet);
 }
 .public-page-select {
   width: 100%;
   max-width: 360px;
   font-size: 13px;
   padding: 7px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--bar-border);
   border-radius: 6px;
-  background: var(--surface-2);
+  background: var(--bar-field);
   color: var(--text);
   cursor: pointer;
 }
@@ -5134,7 +5164,10 @@ button.ki-id-badge::after {
     display: block;
     overflow-y: auto;
     border-right: 1px solid var(--border);
-    background: var(--surface);
+    /* Same shades as the signed-in sidebar. */
+    --surface-2: var(--side-surface-2);
+    --accent-light: var(--side-band);
+    background: var(--side-surface);
     padding: 10px 0;
   }
   .public-scroll {
@@ -5670,8 +5703,8 @@ button.ki-id-badge::after {
   font-size: 12px;
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  border: 1px solid var(--bar-border);
+  background: var(--bar-field);
   color: var(--text-2, var(--text));
   cursor: pointer;
   white-space: nowrap;
@@ -6088,7 +6121,7 @@ button.ki-id-badge::after {
 .project-tabs {
   display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
   padding: 8px 18px;
-  background: var(--surface);
+  background: var(--bar-quiet);
   border-bottom: 1px solid var(--border);
 }
 .project-tabs > button {
@@ -6797,8 +6830,8 @@ input[type="date"]:not(:disabled)::-webkit-calendar-picker-indicator { cursor: p
   flex: none;
   display: flex; align-items: center; gap: 6px;
   padding: 6px 10px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  background: var(--bar-bg);
+  border-bottom: 1px solid var(--bar-border);
 }
 .notes-app-home { flex: none; display: flex; padding: 6px; border-radius: var(--radius-sm); }
 .notes-app-home img { width: auto; height: 26px; }
@@ -6806,8 +6839,8 @@ input[type="date"]:not(:disabled)::-webkit-calendar-picker-indicator { cursor: p
   flex: 1; min-width: 0;
   display: inline-flex; align-items: center; gap: 6px;
   min-height: 40px; padding: 0 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bar-field);
+  border: 1px solid var(--bar-border); border-radius: var(--radius-sm);
   color: var(--text);
   font: inherit; font-size: 15px; font-weight: 600;
   cursor: pointer;
