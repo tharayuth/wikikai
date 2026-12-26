@@ -458,6 +458,11 @@ export function Sidebar({ activeKid, activePid, onPick }: Props) {
     }
     return { nameToId, idToName, nameToProject };
   }, [projectList]);
+  // Resolve the current project before sidebar filters hide individual topics.
+  const activeKnowledge = items.find((item) => item.id === activeKid);
+  const activeProjectName = activeKid != null
+    ? (activeKnowledge ? activeKnowledge.project || "(no project)" : null)
+    : (location.calendar ? idToName.get(location.calendar.projectId) ?? null : null);
   const [starredOnly, setStarredOnly] = useState(false);
   const [archivedOnly, setArchivedOnly] = useState(false);
   const [tagPickerOpen, setTagPickerOpen] = useState(false);
@@ -921,6 +926,7 @@ export function Sidebar({ activeKid, activePid, onPick }: Props) {
             projectId={nameToId.get(project) ?? null}
             summary={nameToProject.get(project) ?? null}
             activeKidInGroup={activeKidInGroup}
+            isActive={project === activeProjectName}
           >
             {list.length === 0 && (
               <div className="sidebar-empty sidebar-group-empty">
@@ -1009,6 +1015,7 @@ function ProjectGroup({
   projectId,
   summary,
   activeKidInGroup,
+  isActive,
   children,
 }: {
   project: string;
@@ -1022,6 +1029,7 @@ function ProjectGroup({
    *  the id rather than a boolean is what lets the group react to moving
    *  between two topics that both live in it. */
   activeKidInGroup: number | null;
+  isActive: boolean;
   children: React.ReactNode;
 }) {
   // Default is COLLAPSED unless this group holds the active knowledge.
@@ -1152,12 +1160,13 @@ function ProjectGroup({
   };
 
   return (
-    <div className={`sidebar-group${open ? "" : " collapsed"}`}>
+    <div className={`sidebar-group${open ? "" : " collapsed"}${isActive ? " active" : ""}`}>
       <div className="sidebar-group-header">
         <button
           type="button"
           className={`sidebar-group-title${open ? " open" : ""}`}
           aria-expanded={open}
+          aria-current={isActive ? "true" : undefined}
           onClick={toggle}
         >
           <span className="group-chevron" aria-hidden>
