@@ -39,7 +39,6 @@ import { matchesAnyKnowledgeTag } from "../lib/knowledgeTags";
 import { withDocumentlessProjects } from "../lib/sidebarGroups";
 import {
   PROJECT_VIEWS,
-  calendarBesideName,
   projectViewHasItems,
   type ProjectViewCounts,
 } from "../lib/projectViews";
@@ -1171,10 +1170,12 @@ function ProjectGroup({
             {projectId}
           </button>
         )}
-        {projectId != null && calendarBesideName(open, calendarState) && viewButton("calendar", "Calendar")}
+        {projectId != null && viewButton("calendar", "Calendar")}
         {projectId != null && open && (
           <div className="sidebar-group-views">
-            {PROJECT_VIEWS.map(({ view, label }) => viewButton(view, label))}
+            {PROJECT_VIEWS.filter(({ view }) => view !== "calendar").map(({ view, label }) =>
+              viewButton(view, label),
+            )}
           </div>
         )}
       </div>

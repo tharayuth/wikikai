@@ -871,9 +871,9 @@ button.ki-id-badge::after {
 
 /* The calendar beside the name, in line with the stars of the topics below. */
 .sidebar-group-header > .sidebar-group-view-btn { margin: auto 16px auto 0; }
-/* An expanded project's icons, one per tab, on the row under its name. The padding
-   lines the first icon up with the name's first letter: past the chevron, less
-   the space a button keeps around its icon. */
+/* An expanded project's icons, one per tab but the calendar, on the row under its
+   name. The padding lines the first icon up with the name's first letter: past the
+   chevron, less the space a button keeps around its icon. */
 .sidebar-group-views {
   flex: 0 0 100%;
   display: flex;
