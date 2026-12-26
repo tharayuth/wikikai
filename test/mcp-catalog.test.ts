@@ -26,9 +26,10 @@ describe("MCP tool catalog", () => {
     // ≈ 4 characters per token. Raising the budget needs a reason: every
     // client pays for it at the start of every session. It rose from 40,000 for
     // `module` and `column` on the task tools, from 41,000 for the four note tools,
-    // and from 44,000 for the two project tools: by then every description held only
+    // from 44,000 for the two project tools, and from 45,000 for the two file tools
+    // and `project` and `folder` on uploads: by then every description held only
     // what an agent needs to call the tool correctly.
-    expect(size, `catalog is ${size} chars`).toBeLessThan(45_000);
+    expect(size, `catalog is ${size} chars`).toBeLessThan(47_000);
   });
 
   it("gives every tool a description", async () => {
@@ -55,11 +56,19 @@ describe("MCP tool catalog", () => {
     expect(names).not.toContain("delete_task");
   });
 
+  it("exposes the file tools, with no way to delete", async () => {
+    const names = (await listTools()).map((t) => t.name);
+    expect(names).toEqual(expect.arrayContaining(["list_files", "edit_file"]));
+    expect(names).not.toContain("delete_file");
+  });
+
   it("does not expose internal-only fields", async () => {
     const tools = await listTools();
     for (const name of ["add_image", "add_file"]) {
       const schema = tools.find((t) => t.name === name)!.inputSchema;
-      expect(Object.keys(schema.properties ?? {}), name).not.toContain("data_base64");
+      const fields = Object.keys(schema.properties ?? {});
+      expect(fields, name).not.toContain("data_base64");
+      expect(fields, name).not.toContain("filename");
       expect(schema.required, name).toContain("path");
     }
   });

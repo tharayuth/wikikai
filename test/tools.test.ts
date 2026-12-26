@@ -851,10 +851,15 @@ describe("MCP tool handlers", () => {
       db.prepare(`UPDATE images SET orphaned_at = ? WHERE hash = ?`).run(at, hash);
     };
     const sweep = () => sweepOrphanedAssets({ db, pages, images, files: null });
+    /** What deleting it from the project's Files tab does. While a project lists
+     *  a file, nothing here may touch it. */
+    const unlist = (hash: string): void => {
+      db.prepare(`DELETE FROM project_files WHERE hash = ?`).run(hash);
+    };
     const onDisk = (img: { hash: string; ext: string }): boolean =>
       fs.existsSync(path.join(imagesDir, img.hash.slice(0, 2), `${img.hash}.${img.ext}`));
 
-    it("an edit that drops the only reference stamps the image but keeps the bytes", async () => {
+    it("an image a page dropped stays for good while its project lists it", async () => {
       const k = await h.add_knowledge({ title: "K", project: "p" });
       const img = await addPng("only-ref");
       const p = await h.add_page({
@@ -866,9 +871,13 @@ describe("MCP tool handlers", () => {
 
       await h.edit_page({ page_id: p.id, content: "no image here" });
 
+      expect(orphanedAt(img.hash)).toBeNull();
+      db.prepare(`DELETE FROM page_revisions`).run();
+      ageOrphan(img.hash, 30);
+      expect(sweep().removed_images).toBe(0);
       expect(images.get(img.hash)).not.toBeNull();
       expect(onDisk(img)).toBe(true);
-      expect(orphanedAt(img.hash)).not.toBeNull();
+      expect(orphanedAt(img.hash)).toBeNull();
     });
 
     it("an image used only by a task description survives the sweep until the task is deleted", async () => {
@@ -892,6 +901,7 @@ describe("MCP tool handlers", () => {
       expect(images.get(img.hash)).not.toBeNull();
 
       tasks.remove(t.id);
+      unlist(img.hash);
       sweep();
       ageOrphan(img.hash, 30);
       sweep();
@@ -948,6 +958,7 @@ describe("MCP tool handlers", () => {
       const img = await addPng("history");
       const p = await h.add_page({ knowledge_id: k.id, title: "P", content: `![a](${img.src})` });
       await h.edit_page({ page_id: p.id, content: "dropped" });
+      unlist(img.hash);
 
       ageOrphan(img.hash, 30);
       expect(sweep().removed_images).toBe(0); // revision v1 still points at it
@@ -1037,6 +1048,7 @@ describe("MCP tool handlers", () => {
         content: `top\n![alt](${img.src})\nbottom`,
       });
 
+      unlist(img.hash);
       await h.edit_lines({
         page_id: p.id,
         line_start: 2,
@@ -1057,6 +1069,7 @@ describe("MCP tool handlers", () => {
         content: `## A\n![alt](${img.src})\n\n## B\nbye`,
       });
 
+      unlist(img.hash);
       await h.edit_section({
         page_id: p.id,
         heading: "## A",
@@ -1076,6 +1089,7 @@ describe("MCP tool handlers", () => {
         content: `keep\n![alt](${img.src})\nend`,
       });
 
+      unlist(img.hash);
       await h.replace_text({
         knowledge_id: k.id,
         page_id: p.id,

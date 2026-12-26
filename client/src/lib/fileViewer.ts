@@ -17,8 +17,8 @@ export interface FileViewerContent {
 }
 
 const IMAGE_EXT = new Set(["png", "jpg", "jpeg", "gif", "webp"]);
-const VIDEO_EXT = new Set(["mp4", "webm"]);
-const AUDIO_EXT = new Set(["mp3"]);
+const VIDEO_EXT = new Set(["mp4", "webm", "mov", "m4v"]);
+const AUDIO_EXT = new Set(["mp3", "m4a", "wav", "ogg"]);
 
 function extOf(src: string): string {
   return (/\.([a-z0-9]{1,10})$/i.exec(src)?.[1] ?? "").toLowerCase();
@@ -35,10 +35,76 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** Where a browser can show the file rather than download it. */
+export function fileViewUrl(src: string): string {
+  return src.startsWith("/img/") ? src : `${src}?view=1`;
+}
+
+/** Fill `body` with the file itself. Returns a function that stops a load still
+ *  under way from writing into a closed viewer. */
+export function showFilePreview(body: HTMLElement, file: { src: string; name: string }): () => void {
+  const ext = extOf(file.src);
+  const viewUrl = fileViewUrl(file.src);
+  let aborted = false;
+
+  const showMessage = (text: string): void => {
+    body.replaceChildren(el("div", "file-viewer-msg", text));
+  };
+
+  if (IMAGE_EXT.has(ext) || file.src.startsWith("/img/")) {
+    const img = el("img", "file-viewer-img");
+    img.src = viewUrl;
+    img.alt = file.name;
+    body.appendChild(img);
+  } else if (ext === "pdf") {
+    const frame = el("iframe", "file-viewer-frame");
+    frame.src = viewUrl;
+    frame.title = file.name;
+    body.appendChild(frame);
+  } else if (VIDEO_EXT.has(ext)) {
+    const video = el("video", "file-viewer-media");
+    video.src = viewUrl;
+    video.controls = true;
+    body.appendChild(video);
+  } else if (AUDIO_EXT.has(ext)) {
+    const audio = el("audio", "file-viewer-media");
+    audio.src = viewUrl;
+    audio.controls = true;
+    body.appendChild(audio);
+  } else {
+    showMessage("กำลังโหลด…");
+    fetch(viewUrl)
+      .then(async (r) => {
+        if (aborted) return;
+        const type = r.headers.get("content-type") ?? "";
+        if (!r.ok) {
+          showMessage(`โหลดไม่สำเร็จ (HTTP ${r.status})`);
+          return;
+        }
+        if (!type.startsWith("text/plain")) {
+          void r.body?.cancel();
+          showMessage("ไฟล์ชนิดนี้เปิดดูในตัวไม่ได้ — กด Download เพื่อเปิดด้วยโปรแกรมของคุณ");
+          return;
+        }
+        const text = await r.text();
+        if (aborted) return;
+        const pre = el("pre", "file-viewer-text");
+        pre.appendChild(el("code", undefined, text));
+        body.replaceChildren(pre);
+      })
+      .catch(() => {
+        if (!aborted) showMessage("โหลดไม่สำเร็จ");
+      });
+  }
+
+  return () => {
+    aborted = true;
+  };
+}
+
 /** Open the viewer. Returns a closer; calling it twice is harmless. */
 export function openFileViewer(content: FileViewerContent): () => void {
-  const ext = extOf(content.src);
-  const viewUrl = `${content.src}?view=1`;
+  const viewUrl = fileViewUrl(content.src);
 
   const overlay = el("div", "file-viewer");
   const dialog = el("div", "file-viewer-dialog");
@@ -71,9 +137,8 @@ export function openFileViewer(content: FileViewerContent): () => void {
   dialog.append(header, body);
   overlay.appendChild(dialog);
 
-  let aborted = false;
   const dismiss = (): void => {
-    aborted = true;
+    stopPreview();
     overlay.remove();
     document.removeEventListener("keydown", onKey);
   };
@@ -87,54 +152,7 @@ export function openFileViewer(content: FileViewerContent): () => void {
   document.addEventListener("keydown", onKey);
   document.body.appendChild(overlay);
 
-  const showMessage = (text: string): void => {
-    body.replaceChildren(el("div", "file-viewer-msg", text));
-  };
-
-  if (IMAGE_EXT.has(ext)) {
-    const img = el("img", "file-viewer-img");
-    img.src = viewUrl;
-    img.alt = content.name;
-    body.appendChild(img);
-  } else if (ext === "pdf") {
-    const frame = el("iframe", "file-viewer-frame");
-    frame.src = viewUrl;
-    frame.title = content.name;
-    body.appendChild(frame);
-  } else if (VIDEO_EXT.has(ext)) {
-    const video = el("video", "file-viewer-media");
-    video.src = viewUrl;
-    video.controls = true;
-    body.appendChild(video);
-  } else if (AUDIO_EXT.has(ext)) {
-    const audio = el("audio", "file-viewer-media");
-    audio.src = viewUrl;
-    audio.controls = true;
-    body.appendChild(audio);
-  } else {
-    showMessage("กำลังโหลด…");
-    fetch(viewUrl)
-      .then(async (r) => {
-        if (aborted) return;
-        const type = r.headers.get("content-type") ?? "";
-        if (!r.ok) {
-          showMessage(`โหลดไม่สำเร็จ (HTTP ${r.status})`);
-          return;
-        }
-        if (!type.startsWith("text/plain")) {
-          showMessage("ไฟล์ชนิดนี้เปิดดูในตัวไม่ได้ — กด Download เพื่อเปิดด้วยโปรแกรมของคุณ");
-          return;
-        }
-        const text = await r.text();
-        if (aborted) return;
-        const pre = el("pre", "file-viewer-text");
-        pre.appendChild(el("code", undefined, text));
-        body.replaceChildren(pre);
-      })
-      .catch(() => {
-        if (!aborted) showMessage("โหลดไม่สำเร็จ");
-      });
-  }
+  const stopPreview = showFilePreview(body, content);
 
   return dismiss;
 }

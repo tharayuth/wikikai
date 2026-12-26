@@ -6,11 +6,12 @@ const counts = (fields: Partial<ProjectViewCounts>): ProjectViewCounts => ({
   done_tasks: 0,
   milestone_count: 0,
   note_count: 0,
+  file_count: 0,
   ...fields,
 });
 
 const filled = (project: ProjectViewCounts) =>
-  (["board", "list", "gantt", "notes"] as const).filter((view) => projectViewHasItems(view, project));
+  (["board", "list", "gantt", "notes", "files"] as const).filter((view) => projectViewHasItems(view, project));
 
 describe("projectViewHasItems", () => {
   it("is false everywhere for an empty project", () => {
@@ -28,5 +29,9 @@ describe("projectViewHasItems", () => {
 
   it("counts notes for the Notes tab only", () => {
     expect(filled(counts({ note_count: 2 }))).toEqual(["notes"]);
+  });
+
+  it("counts files for the Files tab only", () => {
+    expect(filled(counts({ file_count: 1 }))).toEqual(["files"]);
   });
 });

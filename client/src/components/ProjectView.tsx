@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarView } from "./CalendarView";
+import { FilesView } from "./FilesView";
 import { GanttView } from "./GanttView";
 import { ModuleBar } from "./ModuleBar";
 import { NotesView } from "./NotesView";
@@ -20,7 +21,7 @@ import { NO_FILTER, selectedModuleId, type TaskFilter } from "../lib/taskBoard";
 
 /** The active project panel. Navigation is rendered by the surrounding header. */
 export function ProjectView({ location }: { location: CalendarLocation }): JSX.Element {
-  const { projectId, month, view, taskId, moduleId, noteId } = location;
+  const { projectId, month, view, taskId, moduleId, noteId, folderId, fileId } = location;
   const [filter, setFilter] = useState<TaskFilter>(NO_FILTER);
   const modulesQuery = useListProjectModulesQuery(projectId);
   const tasksQuery = useListProjectTasksQuery({ projectId });
@@ -57,7 +58,7 @@ export function ProjectView({ location }: { location: CalendarLocation }): JSX.E
 
   return (
     <section className={`viewer project-view${view === "board" ? " project-view-board" : ""}`}>
-      {view !== "notes" && (modules.length > 0 || filters) && (
+      {view !== "notes" && view !== "files" && (modules.length > 0 || filters) && (
         <div className="project-toolbar">
           {modules.length > 0 && (
             <ModuleBar
@@ -92,6 +93,7 @@ export function ProjectView({ location }: { location: CalendarLocation }): JSX.E
         <GanttView projectId={projectId} moduleId={selectedId} filter={filter} onOpenTask={openTask} />
       )}
       {view === "notes" && <NotesView projectId={projectId} noteId={noteId} onOpenNote={openNote} />}
+      {view === "files" && <FilesView key={projectId} projectId={projectId} folderId={folderId} fileId={fileId} />}
       {taskId != null && <TaskModal key={taskId} projectId={projectId} taskId={taskId} onClose={closeTask} />}
     </section>
   );

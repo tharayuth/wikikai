@@ -1,6 +1,6 @@
 ---
 name: wikikai
-description: Use WikiKai MCP server to persist presentation-style knowledge — markdown pages with Mermaid diagrams, Chart.js graphs, stats cards, and step lists. INVOKE when the user asks to "บันทึก", "เก็บไว้", "ทำ doc", "make a knowledge doc", "save this as a knowledge page", "ทำสรุปไว้ดู", "open my notes", or when producing an explanation that the user will want to revisit and share via URL. Also INVOKE when the user references existing knowledge (e.g. `&3`, `#12`, "เปิด knowledge เก่า", "search my docs"). Also INVOKE when the user asks to read, search or change a project's notes. Also INVOKE when the user asks to create or update tasks on a project's board, or to pick up work ("ทำงานถัดไป", "next task on the board", "T12"). Skip for transient answers, code edits, or pure conversation.
+description: Use WikiKai MCP server to persist presentation-style knowledge — markdown pages with Mermaid diagrams, Chart.js graphs, stats cards, and step lists. INVOKE when the user asks to "บันทึก", "เก็บไว้", "ทำ doc", "make a knowledge doc", "save this as a knowledge page", "ทำสรุปไว้ดู", "open my notes", or when producing an explanation that the user will want to revisit and share via URL. Also INVOKE when the user references existing knowledge (e.g. `&3`, `#12`, "เปิด knowledge เก่า", "search my docs"). Also INVOKE when the user asks to read, search or change a project's notes, or to find, keep, rename or move a project's files. Also INVOKE when the user asks to create or update tasks on a project's board, or to pick up work ("ทำงานถัดไป", "next task on the board", "T12"). Skip for transient answers, code edits, or pure conversation.
 ---
 
 # WikiKai skill
@@ -98,6 +98,14 @@ A note is a short text or checklist on a project's Notes tab, written `N12`. Use
 - `add_note({ project, title?, body?, items?, labels?, pinned? })` — `items: [{ text, checked? }]` makes it a checklist. `body` is plain text, not markdown.
 - `edit_note({ note_id, expected_version?, title?, body?, items?, labels?, pinned?, archived?, trashed? })` — changing the title, body, items or labels needs `expected_version`; `STALE` means someone changed the note, so read it again. `items` replaces the whole list, so send every item and keep each `id`. `trashed: true` moves it to the trash and `false` restores it.
 - Permanent delete and colour are portal-only. These tools do not take `user_prompt`.
+
+### Project files
+Every project has a Files tab. An image or attachment joins it when a page or task of the project uses it: a page's under `Documents/&<id> <title>/`, a task's at the top level. A file can also be kept there on its own.
+
+- `list_files({ project, folder?, type?, query?, unused?, limit? })` — per file `id`, `path`, `type` (`image` / `video` / `pdf` / `other`), `size_bytes`, `src`, `url` and `used_by: { pages, tasks }`; `total` and `total_bytes` count every match, past `limit`. `folder` includes the folders below it. To reuse a file, put its `src` in a page instead of uploading it again.
+- `edit_file({ id, name?, folder? })` — rename, move, or both. `folder` is a path such as `payment/slips`, made if missing; `""` is the top level. The extension always stays, and links in pages keep working.
+- To keep a file no page shows, pass `project` (and `folder`) to `get_upload_url`, `add_image` or `add_file`. The reply then has `file_id` and `path`; `existing: true` means the project already had that content, and `path` is where.
+- Deleting files is portal-only. If the user wants to clear space, list the `unused: true` ones and let them delete those there.
 
 **Keep descriptions short.** Up to 20,000 characters, with no revision history, so an overwrite loses the old text. Put anything worth keeping on a wiki page and link it from the task.
 
@@ -260,7 +268,7 @@ To attach a downloadable file (PDF, CSV, XLSX, ZIP, …) to a page:
    ```
 
    Several files → a JSON array of those objects in one fence. Renders a card: name · size · type · description · **View** (in-app dialog: images / PDF / audio / video natively, any text file as plain text — sniffed by content, so `.http` / `.sql` / no extension work; binaries point to Download) · **Download**. The download is saved under `name` (the original filename); the server keeps the bytes under an opaque `/file/<sha256>.<ext>`.
-3. Lifecycle is automatic and deferred: when no page references the `src` any more (after edit_page / edit_lines / edit_section / replace_text / delete_page / delete_knowledge, or a human Edit raw → Save), the file is marked as orphaned, and the bytes are deleted only after 7 days unreferenced with no page revision mentioning it. Images follow the same rule, so moving either between pages is safe. Don't try to "clean up" files yourself.
+3. Once a page or task uses it, the file is in that project's Files and stays there until a person deletes it in the portal, even after the page drops it. Images follow the same rule, so moving either between pages is safe. Only an upload that names no `project` and that nothing ever uses is cleaned up, after 7 days.
 
 Max 50MB per file.
 
@@ -272,7 +280,7 @@ To attach an image to a knowledge page:
    - **File on your machine (the usual case):** call `get_upload_url({})` once per batch (the link takes any number of uploads for 15 minutes), then for each file:
 
      ```bash
-     curl -sS --data-binary @login.png '<image_url>?alt=Login%20screen'
+     curl -sS --data-binary @login.png '<image_url>?alt=Login%20screen&name=login.png'
      ```
 
      The bytes go from disk to the server without entering the conversation. The type is detected from the bytes (PNG, JPEG, GIF, WebP, SVG; max 10MB).

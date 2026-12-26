@@ -28,6 +28,7 @@ const ICONS: Record<ProjectViewKind, JSX.Element> = {
       <path d="M15 20v-5h5" />
     </>
   ),
+  files: <path d="M3 18V6a1 1 0 0 1 1-1h5l2.5 3H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />,
 };
 
 /** The icon of a project's tab, the same on the tab bar and in the sidebar. */

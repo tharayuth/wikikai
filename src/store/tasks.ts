@@ -3,6 +3,7 @@ import type { ActivityAction, ActivityLogStore } from "./activityLog.js";
 import { parseDate } from "./calendar.js";
 import { getCallContext } from "../lib/callContext.js";
 import { emitEvent } from "../lib/events.js";
+import { placeTaskFiles } from "./filePlacement.js";
 import { MilestoneStore } from "./milestones.js";
 import { rankRecords } from "./search/records.js";
 import { buildExcerpt } from "./search/snippet.js";
@@ -613,6 +614,7 @@ export class TaskStore {
         );
       const taskId = Number(info.lastInsertRowid);
       this.insertLinks(taskId, links, now);
+      placeTaskFiles(this.db, projectId, description);
       this.place(taskId, target, input.position ?? "bottom");
       return taskId;
     })();
@@ -684,6 +686,7 @@ export class TaskStore {
         const removeLink = this.db.prepare(`DELETE FROM task_links WHERE task_id = ? AND id = ?`);
         for (const linkId of removeLinks) removeLink.run(id, linkId);
         this.insertLinks(id, addLinks, now);
+        if (input.description !== undefined) placeTaskFiles(this.db, cur.project_id, input.description);
       }
 
       const moved = this.setPlacement(id, cur, target);

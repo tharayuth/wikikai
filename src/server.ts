@@ -10,6 +10,7 @@ import { SessionStore, UserStore } from "./store/users.js";
 import { PermissionStore } from "./store/permissions.js";
 import { ShareUserStore } from "./store/shareUsers.js";
 import { NoteStore } from "./store/notes.js";
+import { ProjectFileStore } from "./store/projectFiles.js";
 import { TaskStore } from "./store/tasks.js";
 import { sweepOrphanedAssets } from "./store/orphanGc.js";
 import { buildToolHandlers } from "./mcp/handlers.js";
@@ -44,6 +45,7 @@ export async function startServer(): Promise<RunningServer> {
   const activityLog = new ActivityLogStore(db);
   const tasks = new TaskStore(db, activityLog, { aclEnabled: config.projectAclEnabled });
   const notes = new NoteStore(db, activityLog);
+  const projectFiles = new ProjectFileStore(db, activityLog);
   const users = new UserStore(db);
   const sessions = new SessionStore(db, users);
   const permissions = new PermissionStore(db);
@@ -118,6 +120,7 @@ export async function startServer(): Promise<RunningServer> {
     files,
     tasks,
     notes,
+    projectFiles,
     projectAclEnabled: config.projectAclEnabled,
     handlers,
     publicBaseUrl: config.publicBaseUrl,

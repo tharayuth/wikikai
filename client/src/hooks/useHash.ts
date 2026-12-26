@@ -29,7 +29,7 @@ export interface HashLocation {
   notesApp: boolean;
 }
 
-export type ProjectViewKind = "calendar" | "board" | "list" | "gantt" | "notes";
+export type ProjectViewKind = "calendar" | "board" | "list" | "gantt" | "notes" | "files";
 
 export interface CalendarLocation {
   projectId: number;
@@ -43,7 +43,13 @@ export interface CalendarLocation {
   moduleId: number | null;
   /** `note=<id>`: the note editor open over the Notes tab. */
   noteId: number | null;
+  /** `folder=<id>`: the folder shown on the Files tab. Null is the top level. */
+  folderId: number | null;
+  /** `file=<id>`: the file open over the Files tab. */
+  fileId: number | null;
 }
+
+const PROJECT_VIEW_KINDS: readonly ProjectViewKind[] = ["calendar", "board", "list", "gantt", "notes", "files"];
 
 function toSearch(params: URLSearchParams): string {
   const q = params.toString().replace(/%2C/g, ",");
@@ -112,16 +118,19 @@ export function parseCalendar(search: string): CalendarLocation | null {
   if (!Number.isInteger(projectId) || projectId <= 0) return null;
   const month = params.get("month");
   const view = params.get("view");
-  const taskId = Number(params.get("task"));
-  const moduleId = Number(params.get("module"));
-  const noteId = Number(params.get("note"));
+  const id = (name: string): number | null => {
+    const n = Number(params.get(name));
+    return Number.isInteger(n) && n > 0 ? n : null;
+  };
   return {
     projectId,
     month: month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : null,
-    view: view === "board" || view === "list" || view === "gantt" || view === "notes" ? view : "calendar",
-    taskId: Number.isInteger(taskId) && taskId > 0 ? taskId : null,
-    moduleId: Number.isInteger(moduleId) && moduleId > 0 ? moduleId : null,
-    noteId: Number.isInteger(noteId) && noteId > 0 ? noteId : null,
+    view: PROJECT_VIEW_KINDS.find((kind) => kind === view) ?? "calendar",
+    taskId: id("task"),
+    moduleId: id("module"),
+    noteId: id("note"),
+    folderId: id("folder"),
+    fileId: id("file"),
   };
 }
 
@@ -148,14 +157,18 @@ export function withoutCalendar(search: string): string {
   params.delete("task");
   params.delete("module");
   params.delete("note");
+  params.delete("folder");
+  params.delete("file");
   return toSearch(params);
 }
 
 /** Switch project tab. The calendar is the default, so it needs no param. */
 export function buildProjectViewSearch(search: string, view: ProjectViewKind): string {
   const params = new URLSearchParams(search);
-  // A note opens over its own tab, so it closes on leaving that tab.
+  // These belong to one tab, so they close on leaving it.
   params.delete("note");
+  params.delete("folder");
+  params.delete("file");
   if (view === "calendar") params.delete("view");
   else params.set("view", view);
   return toSearch(params);
@@ -174,6 +187,23 @@ export function buildNoteSearch(search: string, noteId: number | null): string {
   const params = new URLSearchParams(search);
   if (noteId == null) params.delete("note");
   else params.set("note", String(noteId));
+  return toSearch(params);
+}
+
+/** Show a folder of the Files tab, with null the top level. */
+export function buildFolderSearch(search: string, folderId: number | null): string {
+  const params = new URLSearchParams(search);
+  params.delete("file");
+  if (folderId == null) params.delete("folder");
+  else params.set("folder", String(folderId));
+  return toSearch(params);
+}
+
+/** Open a file, or close it with null. */
+export function buildFileSearch(search: string, fileId: number | null): string {
+  const params = new URLSearchParams(search);
+  if (fileId == null) params.delete("file");
+  else params.set("file", String(fileId));
   return toSearch(params);
 }
 

@@ -13,6 +13,7 @@ import { DEFAULT_PARAMS, type SearchParams } from "./search/params.js";
 import { fuse, selectTerms, type TermHits } from "./search/rank.js";
 import { buildExcerpt } from "./search/snippet.js";
 import { SearchStats, quote } from "./search/stats.js";
+import { carryPageFiles, repairProjectFiles, savePageAssets } from "./filePlacement.js";
 import { planTerms } from "./search/terms.js";
 
 export interface PageMetadata {
@@ -400,6 +401,7 @@ export class PageStore {
     this.migrateFtsTokenizer("trigram");
     this.backfillRevisions();
     this.backfillBlockIds();
+    repairProjectFiles(db, (pageId, knowledgeId) => this.readContent(knowledgeId, pageId));
     this.stats = new SearchStats(db);
   }
 
@@ -2603,6 +2605,10 @@ export class PageStore {
     if (!ownerExists) {
       throw new Error(`knowledge #${targetKnowledgeId} not found`);
     }
+    const fromProject = this.db
+      .prepare(`SELECT project FROM knowledge WHERE id = ?`)
+      .pluck()
+      .get(fromKid) as string | null;
 
     return this.db.transaction(() => {
       const maxPos = (this.db
@@ -2636,11 +2642,7 @@ export class PageStore {
         )
         .run(fromKid, meta.position);
 
-      // Relocate the markdown file. dirFor() creates the target directory.
-      const oldFp = this.filePath(fromKid, pageId);
-      if (fs.existsSync(oldFp)) {
-        fs.renameSync(oldFp, this.filePath(targetKnowledgeId, pageId));
-      }
+      carryPageFiles(this.db, pageId, { project: fromProject, knowledgeId: fromKid });
 
       // FTS rowid is the page id and the content is unchanged, so the
       // pages_fts row needs no update — the knowledge_id it joins to lives in
@@ -2652,6 +2654,14 @@ export class PageStore {
       this.bumpKnowledge(targetKnowledgeId, pageId);
 
       const order = this.list(targetKnowledgeId).map((p) => p.id);
+
+      // Relocate the markdown file. dirFor() creates the target directory. Last,
+      // because a rollback does not undo it: an error after it would leave the
+      // page in its old document, where its content no longer is.
+      const oldFp = this.filePath(fromKid, pageId);
+      if (fs.existsSync(oldFp)) {
+        fs.renameSync(oldFp, this.filePath(targetKnowledgeId, pageId));
+      }
       return {
         from_knowledge_id: fromKid,
         to_knowledge_id: targetKnowledgeId,
@@ -3385,11 +3395,14 @@ export class PageStore {
     );
   }
 
+  /** Every write of a page's content ends here, so what is derived from the
+   *  content (the search index, the files it mentions) is updated here. */
   private syncFts(pageId: number, title: string, keywords: string[] | undefined, content: string): void {
     this.db.prepare(`DELETE FROM pages_fts WHERE rowid = ?`).run(pageId);
     this.db
       .prepare(`INSERT INTO pages_fts(rowid, content, title, keywords) VALUES (?, ?, ?, ?)`)
       .run(pageId, content, title, (keywords ?? []).join(" "));
+    savePageAssets(this.db, pageId, content);
   }
 
   /** Maximum number of revision snapshots kept per page. Any older rows are

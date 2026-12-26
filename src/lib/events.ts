@@ -19,6 +19,7 @@ import { EventEmitter } from "node:events";
  *   task-changed     — a task on a project's board changed. Ids only: this
  *                       stream reaches every connected browser regardless of
  *                       project access.
+ *   file-changed     — a project's files or folders changed.
  *   tool-called      — an MCP tool was invoked. Read-only tools included,
  *                       so this is a liveness signal, not a mutation
  *                       signal — it invalidates no caches. `age_ms` is
@@ -34,6 +35,7 @@ export type WikikaiEvent =
   | { type: "task-changed"; project_id: number; task_id: number }
   | { type: "board-changed"; project_id: number }
   | { type: "note-changed"; project_id: number; note_id: number }
+  | { type: "file-changed"; project_id: number }
   | { type: "tool-called"; tool_name: string; age_ms: number };
 
 const bus = new EventEmitter();

@@ -51,9 +51,13 @@ import {
   ProjectHasTasksError,
   type KnowledgeMetadata,
 } from "../store/knowledge.js";
+import { ProjectHasFilesError } from "../store/filePlacement.js";
 import type { NoteStore } from "../store/notes.js";
+import type { ProjectFileStore } from "../store/projectFiles.js";
 import type { TaskStore } from "../store/tasks.js";
+import { attachFileRoutes } from "./fileRoutes.js";
 import { attachNoteRoutes } from "./noteRoutes.js";
+import { disposition, sendStored } from "./sendStored.js";
 import { attachTaskRoutes } from "./taskRoutes.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -75,6 +79,8 @@ export interface BuildAppOptions {
   /** Project tasks. Optional so lightweight test apps can skip it. */
   tasks?: TaskStore;
   notes?: NoteStore;
+  /** The Files tab. Needs `files` as well. */
+  projectFiles?: ProjectFileStore;
   /** Defaults to true. When false, project-level ACL is bypassed. */
   projectAclEnabled?: boolean;
   handlers: ToolHandlers;
@@ -91,6 +97,9 @@ export interface BuildAppOptions {
    *  route answers 404 for every ticket. */
   uploadTickets?: UploadTicketStore;
 }
+
+/** Longest side of a list thumbnail: a 40px square stays sharp on a 2x screen. */
+const THUMB_EDGE = 160;
 
 /** Enough to choose from in the portal's icon picker without drawing the whole set. */
 const ICON_SEARCH_LIMIT = 60;
@@ -152,11 +161,21 @@ export function buildApp(opts: BuildAppOptions): Express {
   if (opts.notes && opts.permissions) {
     attachNoteRoutes(app, { notes: opts.notes, permissions: opts.permissions, aclEnabled });
   }
+  if (opts.projectFiles && opts.files) {
+    attachFileRoutes(app, {
+      projectFiles: opts.projectFiles,
+      images: opts.images,
+      files: opts.files,
+      permissions: opts.permissions,
+      aclEnabled,
+    });
+  }
 
   // ─── Images: content-addressed binary serving ───
   // Path is /img/<sha256>.<ext>; hash + ext are validated so no traversal
   // and the file is immutable, so we set a year-long cache header.
-  app.get("/img/:filename", (req, res, next) => {
+  // `?thumb=1` answers a small copy for the Files tab's list.
+  app.get("/img/:filename", async (req, res, next) => {
     try {
       const parsed = parseImageSrc(`/img/${req.params.filename}`);
       if (!parsed) {
@@ -173,9 +192,21 @@ export function buildApp(opts: BuildAppOptions): Express {
         res.status(404).type("text/plain").send("image file missing");
         return;
       }
-      res.type(mimeForExt(meta.ext) ?? meta.mime);
       res.set("Cache-Control", "public, max-age=31536000, immutable");
-      fs.createReadStream(file).pipe(res);
+      if (req.query.thumb === "1") {
+        // An image the scaler cannot read is still worth showing as it is.
+        const thumb = await opts.images.variant(meta, THUMB_EDGE).catch(() => null);
+        if (thumb?.resized) {
+          res.type(thumb.mime).end(thumb.bytes);
+          return;
+        }
+      }
+      res.type(mimeForExt(meta.ext) ?? meta.mime);
+      // Opened on its own, an SVG is a document that can run scripts here.
+      if (meta.ext === "svg") {
+        res.set("Content-Security-Policy", "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:");
+      }
+      sendStored(res, file);
     } catch (e) {
       next(e);
     }
@@ -207,7 +238,6 @@ export function buildApp(opts: BuildAppOptions): Express {
         res.status(404).type("text/plain").send("file missing");
         return;
       }
-      const ascii = meta.name.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "");
       const wantInline = req.query.view === "1";
       let inlineType = wantInline ? inlineViewMime(meta.ext) : null;
       let textBody: Buffer | null = null;
@@ -218,21 +248,17 @@ export function buildApp(opts: BuildAppOptions): Express {
           textBody = bytes;
         }
       }
-      const disposition = inlineType ? "inline" : "attachment";
-      res.setHeader(
-        "Content-Disposition",
-        `${disposition}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(meta.name)}`,
-      );
+      res.setHeader("Content-Disposition", disposition(inlineType ? "inline" : "attachment", meta.name));
       res.setHeader("Content-Type", inlineType ?? "application/octet-stream");
       if (inlineType) res.setHeader("Content-Security-Policy", "sandbox; default-src 'none'");
-      res.setHeader("Content-Length", String(meta.size_bytes));
       res.setHeader("X-Content-Type-Options", "nosniff");
       res.set("Cache-Control", "private, max-age=31536000, immutable");
       if (textBody) {
+        res.setHeader("Content-Length", String(textBody.length));
         res.end(textBody);
         return;
       }
-      fs.createReadStream(fp).pipe(res);
+      sendStored(res, fp);
     } catch (e) {
       next(e);
     }
@@ -255,6 +281,7 @@ export function buildApp(opts: BuildAppOptions): Express {
         data_base64: req.body?.data_base64,
         mime_type: req.body?.mime_type,
         alt: req.body?.alt,
+        filename: req.body?.filename,
       });
       res.status(201).json(result);
     } catch (e) {
@@ -322,7 +349,9 @@ export function buildApp(opts: BuildAppOptions): Express {
             return;
           }
           const alt = optional(req.query.alt) ?? null;
-          const result = await withCallContext(ctx, () => opts.handlers.store_image(body, mime, alt));
+          const result = await withCallContext(ctx, () =>
+            opts.handlers.store_image(body, mime, alt, { name: optional(req.query.name), place: ticket.place }),
+          );
           res.status(201).json(result);
           return;
         }
@@ -341,6 +370,7 @@ export function buildApp(opts: BuildAppOptions): Express {
           opts.handlers.store_file(body, name, {
             mime,
             description: optional(req.query.description) ?? null,
+            place: ticket.place,
           }),
         );
         res.status(201).json(result);
@@ -922,6 +952,7 @@ export function buildApp(opts: BuildAppOptions): Express {
       const summaries = opts.tasks?.taskSummaries();
       const milestoneCounts = opts.tasks?.milestones.counts();
       const noteCounts = opts.notes?.activeCounts();
+      const fileCounts = opts.projectFiles?.counts();
       const all = opts.knowledge.listProjects().map((p) => {
         const summary = p.id != null ? summaries?.get(p.id) : undefined;
         return {
@@ -933,6 +964,7 @@ export function buildApp(opts: BuildAppOptions): Express {
           earliest_start: summary?.earliest_start ?? null,
           milestone_count: p.id != null ? (milestoneCounts?.get(p.id) ?? 0) : 0,
           note_count: p.id != null ? (noteCounts?.get(p.id) ?? 0) : 0,
+          file_count: p.id != null ? (fileCounts?.get(p.id) ?? 0) : 0,
         };
       });
       if (!req.user || !aclEnabled || req.user.is_admin) {
@@ -994,7 +1026,8 @@ export function buildApp(opts: BuildAppOptions): Express {
       if (
         e instanceof ProjectHasTasksError ||
         e instanceof ProjectHasNotesError ||
-        e instanceof ProjectHasMilestonesError
+        e instanceof ProjectHasMilestonesError ||
+        e instanceof ProjectHasFilesError
       ) {
         res.status(409).json({ error: e.message });
         return;

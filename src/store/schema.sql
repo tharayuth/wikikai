@@ -349,3 +349,49 @@ CREATE TABLE IF NOT EXISTS task_links (
 CREATE INDEX IF NOT EXISTS idx_task_links_task ON task_links(task_id);
 -- NOTE: `activity_log.project_id`, `task_id` and `task_title` are added by the
 -- in-place migration in db.ts, for the same reason as `activity_log.user_id`.
+
+-- ───── Project files: folders and names over the two asset pools ─────
+-- `images` and `files` own the bytes, shared by hash. These tables say which
+-- project holds a file, in which folder and under what name, so a move or a
+-- rename never touches the disk. See store/filePlacement.ts for the rules.
+-- role: 'documents' is the locked folder that holds one locked 'document' folder
+-- per document; NULL is a person's own folder.
+CREATE TABLE IF NOT EXISTS file_folders (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id   INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  parent_id    INTEGER REFERENCES file_folders(id) ON DELETE CASCADE,  -- NULL = top level
+  name         TEXT NOT NULL,
+  role         TEXT CHECK (role IN ('documents','document')),
+  knowledge_id INTEGER REFERENCES knowledge(id) ON DELETE SET NULL,
+  created_at   TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_file_folders_name
+  ON file_folders(project_id, COALESCE(parent_id, 0), name COLLATE NOCASE);
+
+-- RESTRICT for the same reason as tasks: unregistering must not silently take them.
+CREATE TABLE IF NOT EXISTS project_files (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id  INTEGER NOT NULL REFERENCES projects(id) ON DELETE RESTRICT,
+  folder_id   INTEGER REFERENCES file_folders(id) ON DELETE RESTRICT,  -- NULL = top level
+  kind        TEXT NOT NULL CHECK (kind IN ('image','file')),          -- the pool it opens from
+  hash        TEXT NOT NULL,
+  name        TEXT NOT NULL,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL,
+  UNIQUE (project_id, hash)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_project_files_name
+  ON project_files(project_id, COALESCE(folder_id, 0), name COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_project_files_hash ON project_files(hash);
+
+-- Which pages mention which stored file. Written beside `pages_fts`.
+CREATE TABLE IF NOT EXISTS page_assets (
+  page_id INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+  kind    TEXT NOT NULL,
+  hash    TEXT NOT NULL,
+  PRIMARY KEY (page_id, kind, hash)
+);
+CREATE INDEX IF NOT EXISTS idx_page_assets_hash ON page_assets(hash);
+-- NOTE: `images.name` (original filename) and `pages.assets_version` (the page
+-- version `page_assets` was built from) are added by the in-place migration in db.ts.

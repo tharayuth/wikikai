@@ -26,6 +26,7 @@ type ServerEvent =
   | { type: "task-changed"; project_id: number; task_id: number }
   | { type: "board-changed"; project_id: number }
   | { type: "note-changed"; project_id: number; note_id: number }
+  | { type: "file-changed"; project_id: number }
   | { type: "tool-called"; tool_name: string; age_ms: number };
 
 const REFRESH_TAGS = [
@@ -43,7 +44,13 @@ const REFRESH_TAGS = [
   "Milestones",
   "Notes",
   "Note",
+  "ProjectFiles",
+  "ProjectFile",
 ] as const;
+
+/** Where files are used follows page and task text. These events do not name the
+ *  project, and only an open Files tab has anything to refetch. */
+const FILE_USE_TAGS = ["ProjectFiles", "ProjectFile"] as const;
 
 export function useServerEvents(): void {
   const dispatch = useAppDispatch();
@@ -87,6 +94,7 @@ export function useServerEvents(): void {
               { type: "PageRendered", id: e.page_id },
               { type: "Revisions", id: e.page_id },
               { type: "Knowledge", id: e.knowledge_id },
+              ...FILE_USE_TAGS,
               { type: "Page", id: "TITLES" },
               { type: "ActivityLog", id: "LIST" },
             ]),
@@ -100,6 +108,7 @@ export function useServerEvents(): void {
               { type: "PageRendered", id: e.page_id },
               { type: "Revisions", id: e.page_id },
               { type: "Knowledge", id: e.knowledge_id },
+              ...FILE_USE_TAGS,
               { type: "KnowledgeList", id: "LIST" },
               { type: "Page", id: "TITLES" },
               { type: "ActivityLog", id: "LIST" },
@@ -113,6 +122,7 @@ export function useServerEvents(): void {
             { type: "Page", id: "TITLES" },
             { type: "Projects", id: "LIST" },
             { type: "ActivityLog", id: "LIST" },
+            ...FILE_USE_TAGS,
           ];
           if (e.knowledge_id != null) {
             tags.push({ type: "Knowledge", id: e.knowledge_id });
@@ -145,6 +155,17 @@ export function useServerEvents(): void {
           );
           break;
         }
+        case "file-changed": {
+          dispatch(
+            portalApi.util.invalidateTags([
+              { type: "ProjectFiles", id: e.project_id },
+              "ProjectFile",
+              // The sidebar colours a project's Files icon by its file count.
+              { type: "Projects", id: "LIST" },
+            ]),
+          );
+          break;
+        }
         case "board-changed": {
           // Deleting a column moves its cards, and tasks show a milestone's name,
           // so tasks refetch as well.
@@ -165,6 +186,7 @@ export function useServerEvents(): void {
             portalApi.util.invalidateTags([
               { type: "Tasks", id: e.project_id },
               { type: "Task", id: e.task_id },
+              ...FILE_USE_TAGS,
               // A module's task count drives its delete guard, and a milestone
               // shows how many of its tasks are done.
               { type: "Modules", id: e.project_id },

@@ -10,6 +10,7 @@ import { KnowledgeStore, ProjectHasTasksError } from "../src/store/knowledge.js"
 import { sweepOrphanedAssets } from "../src/store/orphanGc.js";
 import { PageStore } from "../src/store/pages.js";
 import { PermissionStore } from "../src/store/permissions.js";
+import { ProjectFileStore } from "../src/store/projectFiles.js";
 import { TaskStore } from "../src/store/tasks.js";
 import { UserStore } from "../src/store/users.js";
 
@@ -31,7 +32,7 @@ describe("tasks and the things around them", () => {
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
   describe("attachments", () => {
-    it("keeps a file used only by a task, archived or not, until the task is deleted", () => {
+    it("keeps a file a task used until the project no longer lists it", () => {
       const pages = new PageStore(db, path.join(dir, "items"));
       const images = new ImageStore(db, path.join(dir, "images"));
       const files = new FileStore(db, path.join(dir, "files"));
@@ -49,7 +50,12 @@ describe("tasks and the things around them", () => {
       expect(sweep().removed_files).toBe(0);
       expect(files.get(meta.hash)).not.toBeNull();
 
+      // Deleting the task leaves the file in the project's Files, unused.
       tasks.remove(t.id);
+      expect(sweep().removed_files).toBe(0);
+
+      const projectFiles = new ProjectFileStore(db, new ActivityLogStore(db));
+      projectFiles.remove(projectFiles.tree(projectId).files[0].id);
       expect(sweep().removed_files).toBe(1);
       expect(files.get(meta.hash)).toBeNull();
     });

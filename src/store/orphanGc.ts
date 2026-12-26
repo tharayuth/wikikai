@@ -2,6 +2,7 @@ import type { Db } from "./db.js";
 import type { PageStore } from "./pages.js";
 import { extractImageHashesSet, type ImageStore } from "./images.js";
 import { extractFileHashesSet, type FileStore } from "./files.js";
+import { isHeld } from "./filePlacement.js";
 
 /**
  * Deferred garbage collection for content-addressed assets (`images`, `files`).
@@ -17,6 +18,10 @@ import { extractFileHashesSet, type FileStore } from "./files.js";
  * live page references the asset again, and the bytes go only once the asset
  * has stayed unreferenced for the whole grace period AND no stored page
  * revision mentions it either.
+ *
+ * A file that any project holds (`project_files`) counts as referenced for as
+ * long as it is listed there. A page that uses a file adds it to its project, so
+ * what this deletes is uploads nothing ever used, and files a person deleted.
  */
 export type AssetTable = "images" | "files";
 
@@ -24,9 +29,9 @@ export type AssetTable = "images" | "files";
 export const ORPHAN_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * After one page's edit: stamp every hash the edit dropped, unless some OTHER
- * live page still references it (checked through `pages_fts`, which the caller
- * has already synced). The stamp is overwritten on purpose — an asset that was
+ * After one page's edit: stamp every hash the edit dropped, unless a project
+ * holds it or some OTHER live page still references it (checked through
+ * `pages_fts`, which the caller has already synced). The stamp is overwritten on purpose — an asset that was
  * re-referenced and dropped again restarts its grace period from the latest
  * drop. Deletes nothing. Returns how many rows were stamped.
  */
@@ -46,7 +51,7 @@ export function markDroppedRefs(
   let marked = 0;
   for (const hash of droppedHashes) {
     // Phrase-match the hash — the trigram tokenizer keeps this fast.
-    if (stillUsed.get(`"${hash}"`, exceptPageId)) continue;
+    if (isHeld(db, hash) || stillUsed.get(`"${hash}"`, exceptPageId)) continue;
     marked += Number(stamp.run(iso, hash).changes ?? 0);
   }
   return marked;
@@ -55,7 +60,8 @@ export function markDroppedRefs(
 interface SweepOptions {
   db: Db;
   table: AssetTable;
-  /** Hashes referenced by live page content and task descriptions (lowercased). */
+  /** Hashes held by a project, or referenced by live page content and task
+   *  descriptions (lowercased). */
   liveRefs: Set<string>;
   /** Hashes referenced by stored revisions. Lazy: only a sweep that actually
    *  has something due pays for the revision scan. */
@@ -133,10 +139,13 @@ export function sweepOrphanedAssets(opts: {
   const graceMs = opts.graceMs ?? ORPHAN_GRACE_MS;
   const now = opts.now ?? new Date();
   const { db, pages, images, files } = opts;
+  // Either pool may hold the bytes a project lists, so both honour every entry.
+  const held = db.prepare(`SELECT DISTINCT hash FROM project_files`).pluck().all() as string[];
   const removed_images = sweepOrphans({
     db,
     table: "images",
     liveRefs: new Set([
+      ...held,
       ...pages.allReferencedImageHashes(),
       ...taskDescriptionRefs(db, extractImageHashesSet),
     ]),
@@ -150,6 +159,7 @@ export function sweepOrphanedAssets(opts: {
         db,
         table: "files",
         liveRefs: new Set([
+          ...held,
           ...pages.allReferencedFileHashes(),
           ...taskDescriptionRefs(db, extractFileHashesSet),
         ]),

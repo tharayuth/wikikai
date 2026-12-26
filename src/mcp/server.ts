@@ -5,6 +5,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z, type ZodRawShape } from "zod";
 import {
   AddFileSchema,
+  EditFileSchema,
+  ListFilesSchema,
   AddImageSchema,
   AddKnowledgeSchema,
   AddLinesSchema,
@@ -73,12 +75,12 @@ function shapeOf<T extends ZodRawShape>(schema: ObjectLike<T>): T {
   return (s as z.ZodObject<T>).shape;
 }
 
-/** add_image / add_file over MCP: `path` is the only way in (the base64
- *  field serves the portal's own upload route), so it is required here. */
+/** add_image / add_file over MCP: `path` is the only way in (`data_base64` and
+ *  `filename` serve the portal's own upload route), so it is required here. */
 function importShape<T extends ZodRawShape & { path: z.ZodOptional<z.ZodString> }>(
   schema: ObjectLike<T>,
 ) {
-  const { data_base64: _internal, path: optionalPath, ...rest } = shapeOf(schema);
+  const { data_base64: _bytes, filename: _name, path: optionalPath, ...rest } = shapeOf(schema);
   return { path: optionalPath.unwrap().describe(optionalPath.description ?? ""), ...rest };
 }
 
@@ -576,12 +578,12 @@ export function createMcpServer(
       title: "Get upload links",
       description:
         "How to add an image or file from your machine. Returns upload URLs, valid 15 minutes for any number of uploads; send the bytes with curl so they never pass through the conversation:\n" +
-        "  image: `curl -sS --data-binary @shot.png '<image_url>?alt=Login%20screen'` → { src, markdown, width, height, warnings } (PNG/JPEG/GIF/WebP/SVG, max 10MB)\n" +
+        "  image: `curl -sS --data-binary @shot.png '<image_url>?alt=Login%20screen&name=login.png'` → { src, markdown, width, height, warnings } (PNG/JPEG/GIF/WebP/SVG, max 10MB)\n" +
         "  file: `curl -sS --data-binary @report.pdf '<file_url>?name=report.pdf&description=Q3'` → { src, fence } (`name` required, max 50MB)\n" +
-        "Paste `markdown` or `fence` into a page. Capture screenshots as PNG at 2x scale; JPEG blurs text.",
+        "Paste `markdown` or `fence` into a page; that also lists it in the project's Files. With `project` it is listed at once and the reply has its `path` (`existing: true`: already there). Capture screenshots as PNG at 2x scale; JPEG blurs text.",
       inputSchema: shapeOf(GetUploadUrlSchema),
     },
-    async () => jsonContent(await handlers.get_upload_url({})),
+    async (input) => jsonContent(await handlers.get_upload_url(input)),
   );
 
   server.registerTool(
@@ -589,7 +591,7 @@ export function createMcpServer(
     {
       title: "Import image from server",
       description:
-        "Register an image file that is already on the server's disk; for files on your machine use get_upload_url. Returns `src` (`/img/<sha256>.<ext>`), a ready `markdown` line, width, height and `warnings` (e.g. too small for sharp display). Put `src` or `markdown` in pages, never the absolute `url`. Identical bytes are stored once. An image no page references is deleted after 7 days.",
+        "Register an image file that is already on the server's disk; for files on your machine use get_upload_url. Returns `src` (`/img/<sha256>.<ext>`), a ready `markdown` line, width, height and `warnings` (e.g. too small for sharp display). Put `src` or `markdown` in pages, never the absolute `url`. Identical bytes are stored once.",
       inputSchema: importShape(AddImageSchema),
     },
     async (input) => jsonContent(await handlers.add_image(input)),
@@ -600,10 +602,32 @@ export function createMcpServer(
     {
       title: "Import file from server",
       description:
-        "Register a file already on the server's disk as a download (max 50MB); for files on your machine use get_upload_url. Returns `src` and a ready ```file `fence` to paste — a card with name, size, View and Download. Identical bytes are stored once and keep their first name. A file no page references is deleted after 7 days.",
+        "Register a file already on the server's disk as a download (max 50MB); for files on your machine use get_upload_url. Returns `src` and a ready ```file `fence` to paste — a card with name, size, View and Download. Identical bytes are stored once and keep their first name.",
       inputSchema: importShape(AddFileSchema),
     },
     async (input) => jsonContent(await handlers.add_file(input)),
+  );
+
+  server.registerTool(
+    "list_files",
+    {
+      title: "List project files",
+      description:
+        "A project's Files: what its pages and tasks use, plus files kept on their own. Returns `total` and `total_bytes` of all matches, and per file `id`, `path`, `type`, `size_bytes`, `src` and `used_by` (page and task ids).",
+      inputSchema: shapeOf(ListFilesSchema),
+    },
+    async (input) => jsonContent(await handlers.list_files(input)),
+  );
+
+  server.registerTool(
+    "edit_file",
+    {
+      title: "Rename or move file",
+      description:
+        "Links in pages keep working, and a taken name gets ` (2)`. No delete.",
+      inputSchema: shapeOf(EditFileSchema),
+    },
+    async (input) => jsonContent(await handlers.edit_file(input)),
   );
 
   server.registerTool(

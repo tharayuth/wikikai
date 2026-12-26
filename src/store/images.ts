@@ -154,8 +154,9 @@ function srcOf(hash: string, ext: string): string {
   return `/img/${hash}.${ext}`;
 }
 
-/** Explicit column list — keeps the GC bookkeeping column (`orphaned_at`)
- *  out of every API response that spreads an image row. */
+/** Explicit column list — keeps `orphaned_at` (GC bookkeeping) and `name` (only
+ *  a project's file listing uses it) out of every API response that spreads an
+ *  image row. */
 const IMAGE_COLS = "hash, ext, mime, size_bytes, width, height, alt, created_at";
 
 export class ImageStore {
@@ -173,9 +174,10 @@ export class ImageStore {
   /**
    * Store bytes content-addressed. If the same content already exists,
    * returns the existing row without writing anything new. Mime determines
-   * the file extension.
+   * the file extension. `name` is the original filename, kept from the first
+   * upload that gives one; a project's listing is named from it.
    */
-  add(bytes: Buffer, mime: string, alt?: string | null): ImageMetaWithSrc {
+  add(bytes: Buffer, mime: string, alt?: string | null, name?: string | null): ImageMetaWithSrc {
     const ext = extForMime(mime);
     if (!ext) {
       throw new Error(`unsupported mime type: ${mime}`);
@@ -212,16 +214,27 @@ export class ImageStore {
         this.db.prepare(`UPDATE images SET alt = ? WHERE hash = ?`).run(alt, hash);
         existing.alt = alt;
       }
+      if (name) this.db.prepare(`UPDATE images SET name = COALESCE(name, ?) WHERE hash = ?`).run(name, hash);
       return { ...existing, src: srcOf(hash, ext) };
     }
     const created_at = new Date().toISOString();
     const size = readImageSize(bytes);
     this.db
       .prepare(
-        `INSERT INTO images (hash, ext, mime, size_bytes, width, height, alt, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO images (hash, ext, mime, size_bytes, width, height, alt, name, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(hash, ext, mime, bytes.length, size?.width ?? null, size?.height ?? null, alt ?? null, created_at);
+      .run(
+        hash,
+        ext,
+        mime,
+        bytes.length,
+        size?.width ?? null,
+        size?.height ?? null,
+        alt ?? null,
+        name || null,
+        created_at,
+      );
     return {
       hash,
       ext,

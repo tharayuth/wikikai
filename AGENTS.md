@@ -67,6 +67,7 @@ src/
   lib/config.ts        env → typed Config (incl. mcpToken, secretKey)
   lib/secret.ts        AES-GCM envelope shared by server + browser (```secret)
   lib/uploadTickets.ts short-lived curl upload links (get_upload_url)
+  lib/formatBytes.ts   file sizes as text, shared by server + browser
   lib/projectIcons.ts  the Lucide icons a project can carry: find by name, search
   store/db.ts          better-sqlite3 connection + schema.sql apply
   store/knowledge.ts   knowledge metadata CRUD
@@ -75,14 +76,19 @@ src/
   store/taskModules.ts a project's boards: modules, custom columns, name resolution
   store/milestones.ts  a project's milestones: named dates on the Gantt that tasks can join
   store/notes.ts       Keep-style notes on a project: content versioning, pin, archive, trash
+  store/projectFiles.ts a project's Files tab: folders, listing, uploads, rename, move, delete
+  store/filePlacement.ts how files get there by themselves: page and task saves, moves, the repair on open
+  store/orphanGc.ts    deletes stored bytes that no page, task or project holds
   store/schema.sql     SQLite schema (knowledge, pages, pages_fts)
-  mcp/server.ts        registers 45 tools on McpServer (input schemas come from handlers.ts)
+  mcp/server.ts        registers 47 tools on McpServer (input schemas come from handlers.ts)
   mcp/handlers.ts      Zod schemas + tool impls — single source of truth for tool shapes
   mcp/examples.ts      get_example helper (outline + slice)
   examples/*.md        markdown reference content (copied to dist/ by build:assets)
   web/app.ts           Express routes — /api, /mcp (auth-gated), /mermaid, /chart, static
   web/taskRoutes.ts    REST routes for tasks, modules, columns and milestones, thin over TaskStore
   web/noteRoutes.ts    REST routes for notes, thin over NoteStore
+  web/fileRoutes.ts    REST routes for project files and folders, thin over ProjectFileStore
+  web/sendStored.ts    sends stored bytes, with range requests so video can seek
   web/mcpRoute.ts      MCP transport handler + session map
   web/mermaidViewer.ts standalone fullscreen Mermaid HTML (pan/zoom/export PNG)
   web/chartViewer.ts   standalone fullscreen Chart.js HTML (export PNG)
@@ -107,6 +113,7 @@ test/                  config / knowledge / pages / markdown / web / tools
 - **Edits should prefer `edit_section` over `edit_lines`.** Heading-anchored edits survive other edits; line numbers shift.
 - **`read_page` returns a `hash` of the read range.** Callers should pass it to `edit_lines` as `expected_hash` to detect stale state.
 - **All metadata is in SQLite; raw markdown lives in `data/items/<kid>/<pid>.md`.** The two are kept consistent by `PageStore`.
+- **Image and attachment bytes are content-addressed and shared; a project's files are rows.** `project_files` says which project holds which hash, under what folder and name. A held hash is never cleaned up, so deleting a row, not a page edit, is what lets bytes go.
 - **FTS5 (`pages_fts`) is updated synchronously alongside `pages`.** When changing page CRUD, update both.
 - **The `pages_fts` rowid is `pages.id`.** Don't rely on auto-rowid.
 - **Strict TypeScript everywhere.** `npm run typecheck` must pass for both server and client. No `any` in new code; narrow `unknown` properly.

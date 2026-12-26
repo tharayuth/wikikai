@@ -86,6 +86,9 @@ describe("FileStore", () => {
 
     pages.update(p2.id, { content: "# B\n\nno file" });
     const droppedAt = new Date("2026-01-01T00:00:00Z");
+    // While the project lists the file it is not stamped at all.
+    expect(markDroppedRefs(db, "files", new Set([meta.hash]), p2.id, droppedAt)).toBe(0);
+    db.prepare(`DELETE FROM project_files`).run();
     expect(markDroppedRefs(db, "files", new Set([meta.hash]), p2.id, droppedAt)).toBe(1);
     expect(store.get(meta.hash)).not.toBeNull();
     expect(fs.existsSync(store.filePath(meta.hash, meta.ext))).toBe(true);

@@ -9,6 +9,8 @@ import { bucketEvents, projectCalendar, type CalendarEvent } from "../src/store/
 import { calendarIconState, filterDays, isOverdue, monthGrid, shiftMonth, summarizeTasks, tasksByDate } from "../client/src/lib/calendarGrid.js";
 import {
   buildCalendarSearch,
+  buildFileSearch,
+  buildFolderSearch,
   buildProjectViewSearch,
   buildTaskLink,
   buildTaskSearch,
@@ -169,7 +171,7 @@ describe("calendar grid + URL helpers", () => {
   it("round-trips the calendar query and keeps other params", () => {
     const q = buildCalendarSearch("?projects=1,2", 7, "2026-09");
     expect(q).toBe("?projects=1,2&calendar=7&month=2026-09");
-    expect(parseCalendar(q)).toEqual({ projectId: 7, month: "2026-09", view: "calendar", taskId: null, moduleId: null, noteId: null });
+    expect(parseCalendar(q)).toEqual({ projectId: 7, month: "2026-09", view: "calendar", taskId: null, moduleId: null, noteId: null, folderId: null, fileId: null });
     expect(parseCalendar("?calendar=7&month=2026-13")).toEqual({
       projectId: 7,
       month: null,
@@ -177,6 +179,8 @@ describe("calendar grid + URL helpers", () => {
       taskId: null,
       moduleId: null,
       noteId: null,
+      folderId: null,
+      fileId: null,
     });
     expect(parseCalendar("?projects=1")).toBeNull();
     expect(withoutCalendar(q)).toBe("?projects=1,2");
@@ -207,6 +211,18 @@ describe("calendar grid + URL helpers", () => {
     expect(buildNoteSearch("?calendar=7&view=notes&note=3", null)).toBe("?calendar=7&view=notes");
     expect(withoutCalendar("?calendar=7&view=notes&note=3")).toBe("");
     expect(buildProjectViewSearch("?calendar=7&view=notes&note=3", "board")).toBe("?calendar=7&view=board");
+  });
+
+  it("reads the files tab, a folder and an open file, ignoring bad values", () => {
+    const at = "?calendar=7&view=files&folder=3";
+    expect(parseCalendar(`${at}&file=9`)).toMatchObject({ view: "files", folderId: 3, fileId: 9 });
+    expect(parseCalendar("?calendar=7&view=files&folder=x&file=-1")).toMatchObject({ folderId: null, fileId: null });
+    expect(buildFileSearch(at, 9)).toBe(`${at}&file=9`);
+    expect(buildFileSearch(`${at}&file=9`, null)).toBe(at);
+    expect(buildFolderSearch(`${at}&file=9`, 4)).toBe("?calendar=7&view=files&folder=4");
+    expect(buildFolderSearch(at, null)).toBe("?calendar=7&view=files");
+    expect(buildProjectViewSearch(`${at}&file=9`, "board")).toBe("?calendar=7&view=board");
+    expect(withoutCalendar(`${at}&file=9`)).toBe("");
   });
 
   it("reads the gantt tab", () => {

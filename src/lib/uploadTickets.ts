@@ -22,7 +22,15 @@ export interface UploadTicket {
   token: string;
   /** User the uploads are attributed to in the activity log. */
   user_id: number | null;
+  /** The project folder the uploads go to, or null to leave them unfiled. */
+  place: UploadPlace | null;
   expires_at: number;
+}
+
+export interface UploadPlace {
+  project_id: number;
+  /** As `payment/slips`; empty is the top level. */
+  folder: string;
 }
 
 export class UploadTicketStore {
@@ -33,11 +41,12 @@ export class UploadTicketStore {
     private now: () => number = Date.now,
   ) {}
 
-  issue(userId: number | null): UploadTicket {
+  issue(userId: number | null, place: UploadPlace | null = null): UploadTicket {
     this.sweep();
     const ticket: UploadTicket = {
       token: crypto.randomBytes(24).toString("base64url"),
       user_id: userId,
+      place,
       expires_at: this.now() + this.ttlMs,
     };
     this.tickets.set(ticket.token, ticket);

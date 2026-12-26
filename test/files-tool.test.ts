@@ -53,6 +53,12 @@ describe("add_file + attachment lifecycle", () => {
     db.prepare(`UPDATE files SET orphaned_at = ? WHERE hash = ?`).run(at, hash);
   };
 
+  /** What deleting it from the project's Files tab does. While a project lists a
+   *  file, cleanup leaves it alone. */
+  const unlist = (hash: string): void => {
+    db.prepare(`DELETE FROM project_files WHERE hash = ?`).run(hash);
+  };
+
   it("stores base64 bytes and returns a ready-to-paste fence", async () => {
     const r = await h.add_file({
       data_base64: b64("a,b\n1,2\n"),
@@ -100,7 +106,8 @@ describe("add_file + attachment lifecycle", () => {
     await h.edit_page({ page_id: p1.id, content: "# A\n\ngone" });
     expect(orphanedAt(f.hash)).toBeNull();
 
-    // edit_section on B drops it → nobody left → stamped, bytes stay.
+    // edit_section on B drops it → nobody left, project included → stamped, bytes stay.
+    unlist(f.hash);
     await h.edit_section({ page_id: p2.id, heading: "# B", new_content: "# B\n\nalso gone" });
     expect(fs.existsSync(onDisk)).toBe(true);
     expect(files.get(f.hash)).not.toBeNull();
@@ -129,6 +136,7 @@ describe("add_file + attachment lifecycle", () => {
     await h.add_page({ knowledge_id: k.id, title: "B", content: `${g.fence}\n` });
     const scratch = await h.add_page({ knowledge_id: k.id, title: "S", content: "tmp" });
 
+    unlist(f.hash);
     await h.delete_page({ page_id: p.id });
     expect(files.get(f.hash)).not.toBeNull(); // inside the grace period
     expect(orphanedAt(f.hash)).not.toBeNull();
@@ -144,12 +152,14 @@ describe("add_file + attachment lifecycle", () => {
     const k = await h.add_knowledge({ title: "K", project: "p" });
     const f = await h.add_file({ data_base64: b64("r"), name: "r.txt" });
     const p = await h.add_page({ knowledge_id: k.id, title: "A", content: `intro\n${f.fence}\n` });
+    unlist(f.hash);
     await h.replace_text({ knowledge_id: k.id, page_id: p.id, find: f.src, replace: "/file/removed" });
     expect(files.get(f.hash)).not.toBeNull();
     expect(orphanedAt(f.hash)).not.toBeNull();
 
     const g = await h.add_file({ data_base64: b64("l"), name: "l.txt" });
     const q = await h.add_page({ knowledge_id: k.id, title: "L", content: `l1\n${g.fence}\n` });
+    unlist(g.hash);
     await h.edit_lines({ page_id: q.id, line_start: 2, line_end: 4, new_text: "plain" });
     expect(files.get(g.hash)).not.toBeNull();
     expect(orphanedAt(g.hash)).not.toBeNull();

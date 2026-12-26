@@ -29,6 +29,7 @@ export default defineConfig({
       "/mermaid": { target: API_TARGET, changeOrigin: true },
       "/chart": { target: API_TARGET, changeOrigin: true },
       "/img": { target: API_TARGET, changeOrigin: true },
+      "/file": { target: API_TARGET, changeOrigin: true },
     },
   },
 });

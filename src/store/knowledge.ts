@@ -2,6 +2,12 @@ import crypto from "node:crypto";
 import type { Db } from "./db.js";
 import { emitEvent } from "../lib/events.js";
 import { UnknownProjectIconError, findProjectIcon } from "../lib/projectIcons.js";
+import {
+  ProjectHasFilesError,
+  carryDocumentFiles,
+  releaseDocumentFolders,
+  renameDocumentFolders,
+} from "./filePlacement.js";
 
 export interface KnowledgeMetadata {
   id: number;
@@ -148,7 +154,8 @@ export class KnowledgeStore {
 
   /** Drop a project from the registry. Does NOT delete any knowledge —
    *  the project name simply stops appearing on its own once no knowledge
-   *  references it. Refused while the project has tasks. */
+   *  references it. Refused while the project has tasks, notes, milestones or
+   *  files. */
   unregisterProject(name: string): { name: string; removed: boolean } {
     const trimmed = name.trim();
     const { n } = this.db
@@ -169,6 +176,12 @@ export class KnowledgeStore {
       )
       .get(trimmed) as { milestones: number };
     if (milestones > 0) throw new ProjectHasMilestonesError(trimmed, milestones);
+    const { files } = this.db
+      .prepare(
+        `SELECT COUNT(*) AS files FROM project_files f JOIN projects p ON p.id = f.project_id WHERE p.name = ?`,
+      )
+      .get(trimmed) as { files: number };
+    if (files > 0) throw new ProjectHasFilesError(trimmed, files);
     const r = this.db.prepare(`DELETE FROM projects WHERE name = ?`).run(trimmed);
     return { name: trimmed, removed: r.changes > 0 };
   }
@@ -338,39 +351,43 @@ export class KnowledgeStore {
     const tagsValue =
       patch.tags !== undefined ? joinTags(patch.tags) : existing.tags;
 
-    this.db
-      .prepare(
-        `UPDATE knowledge SET
-            title       = @title,
-            project     = @project,
-            session_id  = @session_id,
-            user_prompt = @user_prompt,
-            tokens_used = @tokens_used,
-            tags        = @tags,
-            updated_at  = @now,
-            version     = @version
-          WHERE id = @id`,
-      )
-      .run({
-        id,
-        title: patch.title !== undefined ? patch.title.trim() : existing.title,
-        project: patch.project !== undefined ? patch.project.trim() : existing.project,
-        session_id:
-          patch.session_id !== undefined ? patch.session_id : existing.session_id,
-        user_prompt:
-          patch.user_prompt !== undefined ? patch.user_prompt : existing.user_prompt,
-        tokens_used:
-          patch.tokens_used !== undefined ? patch.tokens_used : existing.tokens_used,
-        tags: tagsValue,
-        now,
-        version: nextVersion,
-      });
+    this.db.transaction(() => {
+      this.db
+        .prepare(
+          `UPDATE knowledge SET
+              title       = @title,
+              project     = @project,
+              session_id  = @session_id,
+              user_prompt = @user_prompt,
+              tokens_used = @tokens_used,
+              tags        = @tags,
+              updated_at  = @now,
+              version     = @version
+            WHERE id = @id`,
+        )
+        .run({
+          id,
+          title: patch.title !== undefined ? patch.title.trim() : existing.title,
+          project: patch.project !== undefined ? patch.project.trim() : existing.project,
+          session_id:
+            patch.session_id !== undefined ? patch.session_id : existing.session_id,
+          user_prompt:
+            patch.user_prompt !== undefined ? patch.user_prompt : existing.user_prompt,
+          tokens_used:
+            patch.tokens_used !== undefined ? patch.tokens_used : existing.tokens_used,
+          tags: tagsValue,
+          now,
+          version: nextVersion,
+        });
 
-    // Moving a knowledge into a new project should give that project an id
-    // immediately too.
-    if (patch.project !== undefined) {
-      this.ensureProjectRegistered(patch.project.trim(), now);
-    }
+      // Moving a knowledge into a new project should give that project an id
+      // immediately too.
+      if (patch.project !== undefined) {
+        this.ensureProjectRegistered(patch.project.trim(), now);
+        if (patch.project.trim() !== existing.project) carryDocumentFiles(this.db, id);
+      }
+      if (patch.title !== undefined) renameDocumentFolders(this.db, id);
+    })();
     emitEvent({ type: "knowledge-changed", knowledge_id: id });
     return { id, version: nextVersion, updated_at: now };
   }
@@ -439,7 +456,10 @@ export class KnowledgeStore {
   }
 
   remove(id: number): void {
-    this.db.prepare(`DELETE FROM knowledge WHERE id = ?`).run(id);
+    this.db.transaction(() => {
+      releaseDocumentFolders(this.db, id);
+      this.db.prepare(`DELETE FROM knowledge WHERE id = ?`).run(id);
+    })();
     emitEvent({ type: "knowledge-changed" });
   }
 

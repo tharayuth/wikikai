@@ -180,7 +180,7 @@ export interface ActivityLogEntry {
   source: "mcp" | "web";
   tool_name: string | null;
   action: "add" | "edit" | "delete" | "reorder" | "toggle" | "caption" | "upload" | "resize";
-  target: "knowledge" | "page" | "block" | "image" | "task" | "board_task" | "board_module" | "board_column" | "note" | "milestone";
+  target: "knowledge" | "page" | "block" | "image" | "task" | "board_task" | "board_module" | "board_column" | "note" | "milestone" | "file";
   knowledge_id: number | null;
   knowledge_title: string | null;
   page_id: number | null;
@@ -308,6 +308,66 @@ export interface Milestone {
   done_count: number;
 }
 
+// ─── Files ───
+
+export type FileType = "image" | "video" | "pdf" | "other";
+
+export interface FileFolder {
+  id: number;
+  parent_id: number | null;
+  name: string;
+  /** `Documents` and the folder of each document: not renamed, moved or deleted. */
+  locked: boolean;
+  /** Set on a document's own folder. */
+  knowledge_id: number | null;
+}
+
+export interface ProjectFile {
+  id: number;
+  folder_id: number | null;
+  name: string;
+  type: FileType;
+  /** Images can be shown in a page as they are; the rest need a ```file card. */
+  kind: "image" | "file";
+  mime: string;
+  size_bytes: number;
+  width: number | null;
+  height: number | null;
+  src: string;
+  added_by: string | null;
+  created_at: string;
+  used_by: { documents: number[]; pages: number[]; tasks: number[] };
+}
+
+export interface FileCount {
+  count: number;
+  bytes: number;
+}
+
+export interface ProjectFileTree {
+  can_edit: boolean;
+  folders: FileFolder[];
+  files: ProjectFile[];
+  totals: FileCount & { by_type: Record<FileType, FileCount>; unused: FileCount };
+}
+
+export interface ProjectFileInfo extends ProjectFile {
+  project_id: number;
+  path: string;
+  /** Relative to the server's data directory. */
+  storage_path: string;
+  used_in: {
+    pages: {
+      page_id: number;
+      page_title: string;
+      knowledge_id: number;
+      knowledge_title: string;
+      archived: boolean;
+    }[];
+    tasks: { id: number; title: string }[];
+  };
+}
+
 // ─── Notes ───
 export type NoteColor = "default" | "red" | "amber" | "green" | "cyan" | "blue" | "purple";
 export type NoteState = "active" | "archived" | "trashed";
@@ -405,6 +465,8 @@ export const portalApi = createApi({
     "Milestones",
     "Notes",
     "Note",
+    "ProjectFiles",
+    "ProjectFile",
   ],
   endpoints: (builder) => ({
     listProjects: builder.query<
@@ -424,6 +486,7 @@ export const portalApi = createApi({
           earliest_start: string | null;
           milestone_count: number;
           note_count: number;
+          file_count: number;
         }[];
       },
       void
@@ -947,6 +1010,60 @@ export const portalApi = createApi({
       invalidatesTags: (_r, _e, arg) => [{ type: "Notes", id: arg.projectId }],
     }),
 
+    listProjectFiles: builder.query<ProjectFileTree, number>({
+      query: (projectId) => `projects/${projectId}/files`,
+      providesTags: (_r, _e, id) => [{ type: "ProjectFiles", id }],
+    }),
+
+    getProjectFile: builder.query<{ can_edit: boolean; file: ProjectFileInfo }, number>({
+      query: (id) => `files/${id}`,
+      providesTags: (_r, _e, id) => [{ type: "ProjectFile", id }],
+    }),
+
+    updateProjectFile: builder.mutation<
+      ProjectFileInfo,
+      { id: number; projectId: number; patch: { name?: string; folder_id?: number | null } }
+    >({
+      query: ({ id, patch }) => ({ url: `files/${id}`, method: "PATCH", body: patch }),
+      invalidatesTags: (_r, _e, arg) => [
+        { type: "ProjectFiles", id: arg.projectId },
+        { type: "ProjectFile", id: arg.id },
+      ],
+    }),
+
+    deleteProjectFile: builder.mutation<{ deleted: boolean }, { id: number; projectId: number }>({
+      query: ({ id }) => ({ url: `files/${id}`, method: "DELETE" }),
+      invalidatesTags: (_r, _e, arg) => [
+        { type: "ProjectFiles", id: arg.projectId },
+        { type: "Projects", id: "LIST" },
+      ],
+    }),
+
+    addFileFolder: builder.mutation<FileFolder, { projectId: number; parentId: number | null; name: string }>({
+      query: ({ projectId, parentId, name }) => ({
+        url: `projects/${projectId}/folders`,
+        method: "POST",
+        body: { name, parent_id: parentId },
+      }),
+      invalidatesTags: (_r, _e, arg) => [{ type: "ProjectFiles", id: arg.projectId }],
+    }),
+
+    updateFileFolder: builder.mutation<
+      FileFolder,
+      { id: number; projectId: number; patch: { name?: string; parent_id?: number | null } }
+    >({
+      query: ({ id, patch }) => ({ url: `folders/${id}`, method: "PATCH", body: patch }),
+      invalidatesTags: (_r, _e, arg) => [{ type: "ProjectFiles", id: arg.projectId }],
+    }),
+
+    deleteFileFolder: builder.mutation<{ deleted: boolean }, { id: number; projectId: number }>({
+      query: ({ id }) => ({ url: `folders/${id}`, method: "DELETE" }),
+      invalidatesTags: (_r, _e, arg) => [
+        { type: "ProjectFiles", id: arg.projectId },
+        { type: "Projects", id: "LIST" },
+      ],
+    }),
+
     getActivityLog: builder.query<
       ActivityLogResponse,
       { limit?: number; offset?: number; knowledge_id?: number } | void
@@ -1375,6 +1492,13 @@ export const {
   useUpdateMilestoneMutation,
   useDeleteMilestoneMutation,
   useListProjectNotesQuery,
+  useListProjectFilesQuery,
+  useGetProjectFileQuery,
+  useUpdateProjectFileMutation,
+  useDeleteProjectFileMutation,
+  useAddFileFolderMutation,
+  useUpdateFileFolderMutation,
+  useDeleteFileFolderMutation,
   useGetNoteQuery,
   useAddNoteMutation,
   useUpdateNoteMutation,

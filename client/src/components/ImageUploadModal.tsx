@@ -148,6 +148,8 @@ export function ImageUploadModal({ open, onClose, onInsert }: Props) {
             data_base64,
             mime_type: entry.file.type,
             alt: entry.alt.trim() || undefined,
+            // A pasted screenshot is always called this, which says nothing.
+            filename: entry.file.name === "image.png" ? undefined : entry.file.name,
           }),
         });
         if (!r.ok) {

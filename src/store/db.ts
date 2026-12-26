@@ -99,6 +99,15 @@ export function openDb(dbPath: string): Db {
       db.exec(`ALTER TABLE ${table} ADD COLUMN orphaned_at TEXT`);
     }
   }
+  if (!hasColumn(db, "images", "name")) {
+    db.exec(`ALTER TABLE images ADD COLUMN name TEXT`);
+  }
+  if (!hasColumn(db, "pages", "assets_version")) {
+    // NULL, or behind `version`, means PageStore still has to read the page for
+    // the files it mentions. An older build bumps `version` alone, so its edits
+    // are picked up after a rollback.
+    db.exec(`ALTER TABLE pages ADD COLUMN assets_version INTEGER`);
+  }
   // Unique index lives here (not in schema.sql) so it runs AFTER the column
   // exists on BOTH fresh DBs (column from CREATE TABLE) and legacy DBs (column
   // from the ALTER above). NULLs are distinct in SQLite, so un-shared rows

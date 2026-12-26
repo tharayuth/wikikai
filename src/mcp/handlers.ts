@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { KnowledgeStore, KnowledgeMetadata } from "../store/knowledge.js";
 import type { PageStore, PageEntry, PageWithStats, EditFeedback } from "../store/pages.js";
 import type { ImageMetaWithSrc, ImageStore } from "../store/images.js";
-import type { UploadTicketStore } from "../lib/uploadTickets.js";
+import type { UploadPlace, UploadTicketStore } from "../lib/uploadTickets.js";
 import { markDroppedRefs, sweepOrphanedAssets } from "../store/orphanGc.js";
 import {
   FILE_MAX_BYTES,
@@ -31,6 +31,7 @@ import {
   type TaskStatus,
 } from "../store/tasks.js";
 import { NOTE_STATES, NoteStore, type Note } from "../store/notes.js";
+import { FILE_TYPES, ProjectFileStore, type FileType, type ProjectFile } from "../store/projectFiles.js";
 import { getCallContext } from "../lib/callContext.js";
 import { assertProjectAccess } from "../lib/permissions.js";
 import { formatSecretFence, sealSecret, unsealSecret } from "../lib/secret.js";
@@ -495,6 +496,18 @@ export const SearchSchema = z.object({
 const IMPORT_PATH_NOTE =
   "Absolute path of a file already on the server, under WIKIKAI_IMAGE_IMPORT_ROOTS. Files on your machine: use get_upload_url.";
 
+const PLACE_FIELDS = {
+  project: z
+    .string()
+    .optional()
+    .describe("Keep it in this project's Files. Unset, it goes after 7 days if nothing uses it."),
+  folder: z
+    .string()
+    .max(1000)
+    .optional()
+    .describe("Path like `payment/slips`; made if missing."),
+};
+
 export const AddImageSchema = z
   .object({
     data_base64: z
@@ -519,6 +532,12 @@ export const AddImageSchema = z
       .max(500)
       .optional()
       .describe("Alt text for the returned markdown — shown as the caption when the image stands alone in a paragraph."),
+    filename: z
+      .string()
+      .max(255)
+      .optional()
+      .describe("Internal: the original filename from the portal's upload route. Not exposed over MCP."),
+    ...PLACE_FIELDS,
   })
   .superRefine((v, ctx) => {
     const hasPath = typeof v.path === "string" && v.path.length > 0;
@@ -559,6 +578,7 @@ export const AddFileSchema = z
       .describe("Download filename; default the path's basename."),
     mime_type: z.string().max(200).optional().describe("Default: from the filename extension."),
     description: z.string().max(1000).optional().describe("One line shown on the card."),
+    ...PLACE_FIELDS,
   })
   .superRefine((v, ctx) => {
     const hasPath = typeof v.path === "string" && v.path.length > 0;
@@ -583,7 +603,22 @@ export const AddFileSchema = z
     }
   });
 
-export const GetUploadUrlSchema = z.object({});
+export const GetUploadUrlSchema = z.object(PLACE_FIELDS);
+
+export const ListFilesSchema = z.object({
+  project: z.string(),
+  folder: z.string().optional().describe("Path; includes folders below it."),
+  type: z.enum(FILE_TYPES).optional(),
+  query: z.string().optional().describe("Text in the path."),
+  unused: z.boolean().optional().describe("true: only files no page or task uses."),
+  limit: z.number().int().min(1).max(500).optional().describe("Default 100."),
+});
+
+export const EditFileSchema = z.object({
+  id: z.number().int().positive().describe("From list_files, or an upload's `file_id`."),
+  name: z.string().optional().describe("The extension always stays."),
+  folder: z.string().max(1000).optional().describe("Path, made if missing; `\"\"` is the top level."),
+});
 
 export const SealSecretSchema = z.object({
   text: z
@@ -967,6 +1002,24 @@ function noteUrl(ctx: HandlerContext, projectId: number, noteId: number): string
   return `${base}/?calendar=${projectId}&view=notes&note=${noteId}`;
 }
 
+export interface FileListEntry {
+  id: number;
+  path: string;
+  type: FileType;
+  size_bytes: number;
+  src: string;
+  used_by: { pages: number[]; tasks: number[] };
+  url: string;
+}
+
+/** Where an upload landed in the project's Files, when one was named. */
+interface PlacedFile {
+  file_id?: number;
+  path?: string;
+  /** The project already had this content, so `path` is where it was. */
+  existing?: true;
+}
+
 export type TaskResult = Task & { url: string };
 
 export interface TaskListEntry {
@@ -1026,6 +1079,8 @@ export type ToolInputs = {
   reveal_secret: z.infer<typeof RevealSecretSchema>;
   get_image: z.infer<typeof GetImageSchema>;
   get_upload_url: z.infer<typeof GetUploadUrlSchema>;
+  list_files: z.infer<typeof ListFilesSchema>;
+  edit_file: z.infer<typeof EditFileSchema>;
   get_example: z.infer<typeof GetExampleSchema>;
   get_prompt_log: z.infer<typeof GetPromptLogSchema>;
   toggle_task: z.infer<typeof ToggleTaskSchema>;
@@ -1041,7 +1096,7 @@ export type ToolInputs = {
   edit_note: z.infer<typeof EditNoteSchema>;
 };
 
-export type StoredImageResult = ImageMetaWithSrc & {
+export type StoredImageResult = ImageMetaWithSrc & PlacedFile & {
   /** Ready-to-paste `![alt](src)` — a path, so it survives a domain move. */
   markdown: string;
   /** Reasons the figure may look soft; empty when none apply. */
@@ -1050,7 +1105,7 @@ export type StoredImageResult = ImageMetaWithSrc & {
   url: string;
 };
 
-export interface StoredFileResult {
+export interface StoredFileResult extends PlacedFile {
   hash: string;
   ext: string;
   mime: string;
@@ -1415,14 +1470,19 @@ export interface ToolHandlers {
 
   /** Not an MCP tool: stores bytes for the upload routes (curl ticket,
    *  browser upload) with the same result as add_image. */
-  store_image(bytes: Buffer, mime: string, alt?: string | null): Promise<StoredImageResult>;
+  store_image(
+    bytes: Buffer,
+    mime: string,
+    alt?: string | null,
+    opts?: { name?: string | null; place?: UploadPlace | null },
+  ): Promise<StoredImageResult>;
 
   /** Not an MCP tool: stores bytes for the curl upload route with the same
    *  result as add_file. */
   store_file(
     bytes: Buffer,
     name: string,
-    opts?: { mime?: string | null; description?: string | null },
+    opts?: { mime?: string | null; description?: string | null; place?: UploadPlace | null },
   ): Promise<StoredFileResult>;
 
   get_upload_url(input: ToolInputs["get_upload_url"]): Promise<{
@@ -1434,6 +1494,14 @@ export interface ToolHandlers {
   }>;
 
   add_file(input: ToolInputs["add_file"]): Promise<StoredFileResult>;
+
+  list_files(input: ToolInputs["list_files"]): Promise<{
+    total: number;
+    total_bytes: number;
+    files: FileListEntry[];
+  }>;
+
+  edit_file(input: ToolInputs["edit_file"]): Promise<FileListEntry>;
 
   seal_secret(input: ToolInputs["seal_secret"]): Promise<{
     /** Ready-to-paste ```secret block. */
@@ -1706,6 +1774,48 @@ export function buildToolHandlers(
     version: row.version,
     url: taskUrl(ctx, row.project_id, row.id),
   });
+
+  const projectFiles = new ProjectFileStore(db, activityLog);
+  const fileEntry = (projectId: number, file: ProjectFile & { path: string }): FileListEntry => ({
+    id: file.id,
+    path: file.path,
+    type: file.type,
+    size_bytes: file.size_bytes,
+    src: file.src,
+    used_by: { pages: file.used_by.pages, tasks: file.used_by.tasks },
+    url: `${ctx.publicBaseUrl.replace(/\/$/, "")}/?calendar=${projectId}&view=files&file=${file.id}`,
+  });
+  /** Where `project` and `folder` point, refused now rather than after the bytes are sent. */
+  const resolvePlace = (project: string | undefined, folder: string | undefined): UploadPlace | null => {
+    if (project === undefined) {
+      if (folder !== undefined) throw new Error("`folder` needs `project`");
+      return null;
+    }
+    gateEditByProject(project);
+    const { id } = tasks.ensureProject(project);
+    projectFiles.checkFolderPath(id, folder ?? "");
+    return { project_id: id, folder: folder ?? "" };
+  };
+  /** An upload link outlives the check above, so access is checked again when it is used. */
+  const gatePlace = (place: UploadPlace | null | undefined): void => {
+    if (!place) return;
+    const project = projectFiles.getProject(place.project_id);
+    if (!project) throw new Error("the project of this upload link no longer exists");
+    gateEditByProject(project.name);
+    projectFiles.checkFolderPath(place.project_id, place.folder);
+  };
+  const placeStored = (
+    place: UploadPlace | null | undefined,
+    stored: { kind: "image" | "file"; hash: string; name?: string | null },
+  ): PlacedFile => {
+    if (!place) {
+      recordActivity({ action: "upload", target: stored.kind });
+      return {};
+    }
+    // Recorded by the store, under the project.
+    const { file, existing } = projectFiles.putAt(place.project_id, place.folder, stored);
+    return { file_id: file.id, path: file.path, ...(existing ? { existing } : {}) };
+  };
 
   const notes = new NoteStore(db, activityLog);
   const noteProjectName = (note: Note): string => notes.getProject(note.project_id)?.name ?? "";
@@ -2822,11 +2932,12 @@ export function buildToolHandlers(
 
     async add_image(input) {
       const parsed = AddImageSchema.parse(input);
-      // add_image has no knowledge_id binding — images live in a shared
-      // pool and are linked by reference from page content. The eventual
-      // page edit that embeds the image will enforce per-project edit.
+      // Without `project` nothing is gated: the image sits in the shared pool
+      // until a page embeds it, and that edit enforces per-project access.
+      const place = resolvePlace(parsed.project, parsed.folder);
       let bytes: Buffer;
       let mime: string;
+      let name = parsed.filename;
       if (parsed.path !== undefined && parsed.path.length > 0) {
         // Local-path branch: server reads bytes off its own disk so no
         // base64 ever travels through the MCP request. Gated + sandboxed
@@ -2834,6 +2945,7 @@ export function buildToolHandlers(
         const file = readLocalImageFile(parsed.path, ctx, parsed.mime_type);
         bytes = file.buffer;
         mime = file.mime;
+        name = path.basename(parsed.path);
       } else {
         const raw = parsed.data_base64!.replace(/^data:[^,]+,/, ""); // strip data: URI if present
         try {
@@ -2843,18 +2955,17 @@ export function buildToolHandlers(
         }
         mime = parsed.mime_type!; // superRefine guarantees presence with base64
       }
-      return this.store_image(bytes, mime, parsed.alt ?? null);
+      return this.store_image(bytes, mime, parsed.alt ?? null, { name, place });
     },
 
-    async store_image(bytes, mime, alt) {
-      const meta = images.add(bytes, mime, alt ?? null);
+    async store_image(bytes, mime, alt, opts) {
+      gatePlace(opts?.place);
+      const meta = images.add(bytes, mime, alt ?? null, opts?.name ?? null);
       const base = ctx.publicBaseUrl.replace(/\/$/, "");
-      recordActivity({
-        action: "upload",
-        target: "image",
-      });
+      const placed = placeStored(opts?.place, { kind: "image", hash: meta.hash, name: opts?.name ?? alt });
       return {
         ...meta,
+        ...placed,
         markdown: imageMarkdown(meta.src, meta.alt),
         warnings: imageWarnings(meta),
         url: `${base}${meta.src}`,
@@ -2863,6 +2974,7 @@ export function buildToolHandlers(
 
     async store_file(bytes, name, opts) {
       if (!files) throw new Error("file attachments are not enabled on this server");
+      gatePlace(opts?.place);
       const meta = files.add(bytes, name, opts?.mime ?? null);
       const base = ctx.publicBaseUrl.replace(/\/$/, "");
       const entry: Record<string, unknown> = {
@@ -2872,23 +2984,26 @@ export function buildToolHandlers(
         mime: meta.mime,
       };
       if (opts?.description) entry.description = opts.description;
-      recordActivity({ action: "upload", target: "file" });
+      const placed = placeStored(opts?.place, { kind: "file", hash: meta.hash, name });
       return {
         ...meta,
+        ...placed,
         url: `${base}${meta.src}`,
         fence: "```file\n" + JSON.stringify(entry) + "\n```",
       };
     },
 
-    async get_upload_url() {
+    async get_upload_url(input) {
+      const parsed = GetUploadUrlSchema.parse(input);
       if (!ctx.uploadTickets) throw new Error("uploads are not enabled on this server");
-      const ticket = ctx.uploadTickets.issue(getCallContext().user_id ?? null);
+      const place = resolvePlace(parsed.project, parsed.folder);
+      const ticket = ctx.uploadTickets.issue(getCallContext().user_id ?? null, place);
       const root = `${ctx.publicBaseUrl.replace(/\/$/, "")}/api/upload/${ticket.token}`;
       return {
         image_url: `${root}/image`,
         file_url: `${root}/file`,
         expires_at: new Date(ticket.expires_at).toISOString(),
-        image_curl: `curl -sS --data-binary @<FILE> '${root}/image?alt=<URL-ENCODED ALT>'`,
+        image_curl: `curl -sS --data-binary @<FILE> '${root}/image?alt=<URL-ENCODED ALT>&name=<FILENAME>'`,
         file_curl: `curl -sS --data-binary @<FILE> '${root}/file?name=<URL-ENCODED NAME>&description=<OPTIONAL>'`,
       };
     },
@@ -2896,6 +3011,7 @@ export function buildToolHandlers(
     async add_file(input) {
       const parsed = AddFileSchema.parse(input);
       if (!files) throw new Error("file attachments are not enabled on this server");
+      const place = resolvePlace(parsed.project, parsed.folder);
       let bytes: Buffer;
       let name: string;
       if (parsed.path !== undefined && parsed.path.length > 0) {
@@ -2914,7 +3030,28 @@ export function buildToolHandlers(
       return this.store_file(bytes, name, {
         mime: parsed.mime_type ?? null,
         description: parsed.description ?? null,
+        place,
       });
+    },
+
+    async list_files(input) {
+      const { project: name, limit, ...filter } = ListFilesSchema.parse(input);
+      gateReadByProject(name);
+      const project = tasks.ensureProject(name);
+      const found = projectFiles.search(project.id, filter);
+      return {
+        total: found.length,
+        total_bytes: found.reduce((sum, file) => sum + file.size_bytes, 0),
+        files: found.slice(0, limit ?? DEFAULT_LIST_LIMIT).map((file) => fileEntry(project.id, file)),
+      };
+    },
+
+    async edit_file(input) {
+      const { id, ...change } = EditFileSchema.parse(input);
+      const file = projectFiles.get(id);
+      if (!file) throw new Error(`file ${id} not found`);
+      gateEditByProject(projectFiles.getProject(file.project_id)?.name);
+      return fileEntry(file.project_id, projectFiles.editAt(id, change));
     },
 
     async seal_secret(input) {
