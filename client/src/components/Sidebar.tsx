@@ -22,6 +22,8 @@ import {
   useHash,
   type ProjectViewKind,
 } from "../hooks/useHash";
+import { ProjectIcon } from "./ProjectIcon";
+import { ProjectIconModal } from "./ProjectIconModal";
 import { ProjectViewIcon } from "./ProjectViewIcon";
 import { SharedBadge } from "./SharedBadge";
 import { openActionMenu, openKnowledgeBadgeMenu } from "../lib/badgeMenu";
@@ -982,7 +984,7 @@ function writeStoredOpen(project: string, open: boolean): void {
 }
 
 /** What a project's icons in the sidebar are coloured from. */
-type ProjectSummary = CalendarIconSummary & ProjectViewCounts;
+type ProjectSummary = CalendarIconSummary & ProjectViewCounts & { icon: string | null; icon_svg: string | null };
 
 /** The class and the words for one icon of a project. The state is always spelled
  *  out as well, so it is not carried by colour alone. */
@@ -1012,7 +1014,8 @@ function ProjectGroup({
   project: string;
   /** Registry id, or null for unregistered names like "(no project)". */
   projectId: number | null;
-  /** Colours the project's icons; null for an unregistered name, which has none. */
+  /** The project's own icon and what colours its tab icons; null for an
+   *  unregistered name, which has neither. */
   summary: ProjectSummary | null;
   /** Id of the currently-active knowledge when it belongs to this project,
    *  else null. Drives the initial state and the auto-open below — carrying
@@ -1051,6 +1054,8 @@ function ProjectGroup({
   const dispatch = useAppDispatch();
   const [addKnowledge] = useAddKnowledgeMutation();
   const [renameProject] = useRenameProjectMutation();
+  const [choosingIcon, setChoosingIcon] = useState(false);
+  const closeIconPicker = useCallback(() => setChoosingIcon(false), []);
 
   const copyId = async () => {
     if (projectId == null) return;
@@ -1101,6 +1106,7 @@ function ProjectGroup({
         { label: "New knowledge", icon: "add-page", onSelect: () => void onAddKnowledge() },
         { label: `Copy id ${projectId}`, icon: "copy", onSelect: copyId },
         { label: "Open only this project (new tab)", icon: "open", onSelect: openOnlyThisProject },
+        { label: "Change icon", icon: "shapes", onSelect: () => setChoosingIcon(true) },
         { label: "Edit project name", icon: "edit", onSelect: onRenameProject },
       ],
     });
@@ -1157,6 +1163,7 @@ function ProjectGroup({
           <span className="group-chevron" aria-hidden>
             <ChevronIcon />
           </span>
+          <ProjectIcon svg={summary?.icon_svg ?? null} size={17} />
           <span className="group-name">{project}</span>
         </button>
         {projectId != null && (
@@ -1179,6 +1186,9 @@ function ProjectGroup({
           </div>
         )}
       </div>
+      {choosingIcon && (
+        <ProjectIconModal project={project} current={summary?.icon ?? null} onClose={closeIconPicker} />
+      )}
       {/* `hidden` rather than removing children — preserves each
           KnowledgeRow's local expand state across project collapse / re-open. */}
       <div className="sidebar-group-body" hidden={!open}>

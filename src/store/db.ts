@@ -57,6 +57,10 @@ export function openDb(dbPath: string): Db {
   if (!hasColumn(db, "projects", "id")) {
     migrateProjectsAddId(db);
   }
+  if (!hasColumn(db, "projects", "icon")) {
+    // After the id migration, which rebuilds the table without this column.
+    db.exec(`ALTER TABLE projects ADD COLUMN icon TEXT`);
+  }
   if (!hasColumn(db, "tasks", "module_id")) {
     // Nullable in SQL only: SQLite cannot add a NOT NULL foreign key to an
     // existing table. TaskStore and the backfill below guarantee a value.

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { Db } from "./db.js";
 import { emitEvent } from "../lib/events.js";
+import { UnknownProjectIconError, findProjectIcon } from "../lib/projectIcons.js";
 
 export interface KnowledgeMetadata {
   id: number;
@@ -208,11 +209,31 @@ export class KnowledgeStore {
     return { name: to };
   }
 
+  /** Choose the icon beside a project's name, or clear it with null. Unknown
+   *  names are refused with close ones listed, so an agent can try again. */
+  setProjectIcon(project: string, icon: string | null): { id: number; name: string; icon: string | null } {
+    const name = project.trim();
+    const found = icon === null ? null : findProjectIcon(icon);
+    if (icon !== null && !found) throw new UnknownProjectIconError(icon);
+    // A project only documents mention so far gets its registry row here; a
+    // name nothing mentions is an error, so a typo cannot create a project.
+    if (this.db.prepare(`SELECT 1 FROM knowledge WHERE project = ? LIMIT 1`).get(name)) {
+      this.ensureProjectRegistered(name, new Date().toISOString());
+    }
+    const row = this.db
+      .prepare(`UPDATE projects SET icon = ? WHERE name = ? RETURNING id, name, icon`)
+      .get(found?.name ?? null, name) as { id: number; name: string; icon: string | null } | undefined;
+    if (!row) throw new Error(`project '${name}' not found`);
+    emitEvent({ type: "knowledge-changed" });
+    return row;
+  }
+
   /** List every project in the system — both registered (possibly empty)
    *  and derived from existing knowledge rows. Returns per-project count. */
   listProjects(): {
     id: number | null;
     name: string;
+    icon: string | null;
     count: number;
     registered: boolean;
   }[] {
@@ -225,28 +246,30 @@ export class KnowledgeStore {
       )
       .all() as { name: string; count: number }[];
     const registered = this.db
-      .prepare(`SELECT id, name FROM projects`)
-      .all() as { id: number; name: string }[];
+      .prepare(`SELECT id, name, icon FROM projects`)
+      .all() as { id: number; name: string; icon: string | null }[];
     const merged = new Map<
       string,
-      { id: number | null; count: number; registered: boolean }
+      { id: number | null; icon: string | null; count: number; registered: boolean }
     >();
     for (const r of fromKnowledge) {
-      merged.set(r.name, { id: null, count: r.count, registered: false });
+      merged.set(r.name, { id: null, icon: null, count: r.count, registered: false });
     }
     for (const r of registered) {
       const prev = merged.get(r.name);
       if (prev) {
         prev.registered = true;
         prev.id = r.id;
+        prev.icon = r.icon;
       } else {
-        merged.set(r.name, { id: r.id, count: 0, registered: true });
+        merged.set(r.name, { id: r.id, icon: r.icon, count: 0, registered: true });
       }
     }
     return Array.from(merged.entries())
       .map(([name, v]) => ({
         id: v.id,
         name,
+        icon: v.icon,
         count: v.count,
         registered: v.registered,
       }))

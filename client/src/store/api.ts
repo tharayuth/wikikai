@@ -412,6 +412,10 @@ export const portalApi = createApi({
         projects: {
           id: number | null;
           name: string;
+          /** Lucide name of the chosen icon, or null. */
+          icon: string | null;
+          /** Its drawing, for `ProjectIcon`. */
+          icon_svg: string | null;
           count: number;
           registered: boolean;
           open_tasks: number;
@@ -443,6 +447,20 @@ export const portalApi = createApi({
         method: "DELETE",
       }),
       invalidatesTags: [{ type: "Projects", id: "LIST" }],
+    }),
+    setProjectIcon: builder.mutation<
+      { id: number; name: string; icon: string | null },
+      { project: string; icon: string | null }
+    >({
+      query: ({ project, icon }) => ({
+        url: `projects/${encodeURIComponent(project)}/icon`,
+        method: "PUT",
+        body: { icon },
+      }),
+      invalidatesTags: [{ type: "Projects", id: "LIST" }],
+    }),
+    searchProjectIcons: builder.query<{ icons: { name: string; svg: string }[] }, string>({
+      query: (q) => ({ url: "project-icons", params: q ? { q } : {} }),
     }),
     renameProject: builder.mutation<
       { name: string },
@@ -1343,6 +1361,8 @@ export const {
   useAddProjectMutation,
   useRemoveProjectMutation,
   useRenameProjectMutation,
+  useSetProjectIconMutation,
+  useSearchProjectIconsQuery,
   useAddKnowledgeMutation,
   useAddPageMutation,
   useGetPromptLogQuery,

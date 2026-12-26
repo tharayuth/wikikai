@@ -30,6 +30,7 @@ import {
   sessionMiddleware,
 } from "./auth.js";
 import { ForbiddenError, assertProjectAccess } from "../lib/permissions.js";
+import { findProjectIcon, searchProjectIcons } from "../lib/projectIcons.js";
 import type { ShareUserStore } from "../store/shareUsers.js";
 import {
   TEXT_PREVIEW_MAX_BYTES,
@@ -90,6 +91,9 @@ export interface BuildAppOptions {
    *  route answers 404 for every ticket. */
   uploadTickets?: UploadTicketStore;
 }
+
+/** Enough to choose from in the portal's icon picker without drawing the whole set. */
+const ICON_SEARCH_LIMIT = 60;
 
 export function buildApp(opts: BuildAppOptions): Express {
   const app = express();
@@ -922,6 +926,7 @@ export function buildApp(opts: BuildAppOptions): Express {
         const summary = p.id != null ? summaries?.get(p.id) : undefined;
         return {
           ...p,
+          icon_svg: (p.icon && findProjectIcon(p.icon)?.svg) || null,
           open_tasks: summary?.open_tasks ?? 0,
           done_tasks: summary?.done_tasks ?? 0,
           earliest_due: summary?.earliest_due ?? null,
@@ -961,6 +966,24 @@ export function buildApp(opts: BuildAppOptions): Express {
     } catch (e) {
       next(e);
     }
+  });
+  // The icon is how a project looks, not who may see it, so editing the project is
+  // enough; adding, renaming and deleting one stay with admins.
+  app.put("/api/projects/:name/icon", (req, res, next) => {
+    try {
+      gateEdit(req, req.params.name);
+      const icon: unknown = req.body?.icon;
+      if (icon !== null && typeof icon !== "string") {
+        res.status(400).json({ error: "icon must be a name, or null for none" });
+        return;
+      }
+      res.json(opts.knowledge.setProjectIcon(req.params.name, icon));
+    } catch (e) {
+      next(e);
+    }
+  });
+  app.get("/api/project-icons", (req, res) => {
+    res.json({ icons: searchProjectIcons(optional(req.query.q) ?? "", ICON_SEARCH_LIMIT) });
   });
   app.delete("/api/projects/:name", (req, res, next) => {
     try {

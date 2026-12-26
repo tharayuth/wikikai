@@ -25,10 +25,10 @@ describe("MCP tool catalog", () => {
     const size = JSON.stringify(await listTools()).length;
     // ≈ 4 characters per token. Raising the budget needs a reason: every
     // client pays for it at the start of every session. It rose from 40,000 for
-    // `module` and `column` on the task tools, and from 41,000 for the four note
-    // tools: by then every description held only what an agent needs to call the
-    // tool correctly.
-    expect(size, `catalog is ${size} chars`).toBeLessThan(44_000);
+    // `module` and `column` on the task tools, from 41,000 for the four note tools,
+    // and from 44,000 for the two project tools: by then every description held only
+    // what an agent needs to call the tool correctly.
+    expect(size, `catalog is ${size} chars`).toBeLessThan(45_000);
   });
 
   it("gives every tool a description", async () => {

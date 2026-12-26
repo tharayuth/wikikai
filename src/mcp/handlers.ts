@@ -891,6 +891,20 @@ export const EditNoteSchema = z.object({
   trashed: z.boolean().optional().describe("true moves it to the trash; false restores it."),
 });
 
+export const ListProjectsSchema = z.object({});
+
+export const EditProjectSchema = z.object({
+  project: z.string(),
+  icon: z.string().nullable().describe("Lucide icon name, e.g. `credit-card`. null removes it."),
+});
+
+export interface ProjectListEntry {
+  id: number | null;
+  name: string;
+  icon: string | null;
+  knowledge_count: number;
+}
+
 export interface TaskSearchHit {
   id: number;
   project_id: number;
@@ -1015,6 +1029,8 @@ export type ToolInputs = {
   get_example: z.infer<typeof GetExampleSchema>;
   get_prompt_log: z.infer<typeof GetPromptLogSchema>;
   toggle_task: z.infer<typeof ToggleTaskSchema>;
+  list_projects: z.infer<typeof ListProjectsSchema>;
+  edit_project: z.infer<typeof EditProjectSchema>;
   add_task: z.infer<typeof AddTaskSchema>;
   list_tasks: z.infer<typeof ListTasksSchema>;
   get_task: z.infer<typeof GetTaskSchema>;
@@ -1489,6 +1505,8 @@ export interface ToolHandlers {
     url: string;
   }>;
 
+  list_projects(input: ToolInputs["list_projects"]): Promise<{ projects: ProjectListEntry[] }>;
+  edit_project(input: ToolInputs["edit_project"]): Promise<{ id: number; name: string; icon: string | null }>;
   add_task(input: ToolInputs["add_task"]): Promise<TaskResult>;
   list_tasks(input: ToolInputs["list_tasks"]): Promise<{ tasks: TaskListEntry[] }>;
   get_task(input: ToolInputs["get_task"]): Promise<TaskResult>;
@@ -3086,6 +3104,22 @@ export function buildToolHandlers(
         updated_at: r.updated_at,
         url: urlFor(ctx, meta.knowledge_id, parsed.page_id),
       };
+    },
+
+    async list_projects() {
+      const visible = visibleProjectsForCaller();
+      return {
+        projects: knowledge
+          .listProjects()
+          .filter((p) => visible === null || visible.has(p.name))
+          .map(({ id, name, icon, count }) => ({ id, name, icon, knowledge_count: count })),
+      };
+    },
+
+    async edit_project(input) {
+      const parsed = EditProjectSchema.parse(input);
+      gateEditByProject(parsed.project);
+      return knowledge.setProjectIcon(parsed.project, parsed.icon);
     },
 
     async add_task(input) {

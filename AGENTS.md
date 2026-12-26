@@ -67,6 +67,7 @@ src/
   lib/config.ts        env → typed Config (incl. mcpToken, secretKey)
   lib/secret.ts        AES-GCM envelope shared by server + browser (```secret)
   lib/uploadTickets.ts short-lived curl upload links (get_upload_url)
+  lib/projectIcons.ts  the Lucide icons a project can carry: find by name, search
   store/db.ts          better-sqlite3 connection + schema.sql apply
   store/knowledge.ts   knowledge metadata CRUD
   store/pages.ts       page CRUD + line-range ops + FTS sync
@@ -75,7 +76,7 @@ src/
   store/milestones.ts  a project's milestones: named dates on the Gantt that tasks can join
   store/notes.ts       Keep-style notes on a project: content versioning, pin, archive, trash
   store/schema.sql     SQLite schema (knowledge, pages, pages_fts)
-  mcp/server.ts        registers 43 tools on McpServer (input schemas come from handlers.ts)
+  mcp/server.ts        registers 45 tools on McpServer (input schemas come from handlers.ts)
   mcp/handlers.ts      Zod schemas + tool impls — single source of truth for tool shapes
   mcp/examples.ts      get_example helper (outline + slice)
   examples/*.md        markdown reference content (copied to dist/ by build:assets)

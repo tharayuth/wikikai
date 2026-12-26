@@ -60,6 +60,12 @@ Every fine-grained edit (`edit_lines`, `edit_section`, `insert_lines`, `add_line
 - `toggle_task({ page_id, index, expected_version? })` — flip the Nth interactive checkbox on a page (0-based, document order, skipping non-html-embed code fences). Counts three sources in source order: GFM `- [ ]`/`- [x]` task items (bulleted or numbered), `[ ]`/`[x]` **anywhere inside a markdown-table cell** (start, middle, multiple per cell), and `<input type="checkbox">` inside `html-embed`. Same path the web checkbox uses.
   - **Pass `expected_version` from your most recent `read_page` / `get_block`** when you call toggle from an AI workflow. Indices are recomputed top-down on every call, so if another tool added a checkbox earlier between your read and your toggle, index N now points at a different box. With `expected_version` the server rejects the call instead of flipping the wrong one. Web-UI clicks omit it (no race window).
 
+### Projects
+- `list_projects()` — every project you can see: `id`, `name`, `icon` (`null`: none chosen) and `knowledge_count`.
+- `edit_project({ project, icon })` — set the icon beside the project's name in the sidebar, or `icon: null` to remove it. `icon` is a [Lucide](https://lucide.dev/icons/) name such as `credit-card`, `graduation-cap` or `server`; an unknown name fails with close ones listed, so pick one of those or try another noun. Needs `edit` on the project.
+- **Choose for the reader.** Pick the icon that says what the project is about, going by its name and, when the name is unclear, its document titles (`list_knowledge({ project })`). Give different projects different icons, since telling them apart is the point. Leave an icon someone already chose unless asked to change it.
+- When you create the first document of a new project, give the project an icon too.
+
 ### Project tasks (the board, not page checkboxes)
 A task is tracked work on a project's board, written `T12`. A page checkbox (`- [ ]`, `toggle_task`) is content inside a document. If the user says "next task on the board", or names `T12`, use these tools.
 
@@ -109,7 +115,7 @@ Every mutation tool accepts an optional `user_prompt` field. When supplied, the 
 
 ### Per-project permissions
 
-Non-admin users authenticated by their personal MCP token (`mcp_token`) only see knowledge in projects an admin has granted them. `view` allows read tools (`list_knowledge`, `get_*`, `read_page`, `search`); `edit` allows mutations (`add_*`, `edit_*`, `delete_*`). Admin-token callers bypass all checks. Forbidden calls throw with messages like "no access to project 'X'" or "edit not allowed on project 'Y'".
+Non-admin users authenticated by their personal MCP token (`mcp_token`) only see knowledge in projects an admin has granted them. `view` allows read tools (`list_projects`, `list_knowledge`, `get_*`, `read_page`, `search`); `edit` allows mutations (`add_*`, `edit_*`, `delete_*`). Admin-token callers bypass all checks. Forbidden calls throw with messages like "no access to project 'X'" or "edit not allowed on project 'Y'".
 
 ## Recommended workflows
 

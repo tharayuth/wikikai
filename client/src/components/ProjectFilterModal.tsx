@@ -10,11 +10,13 @@ import { useAppDispatch, useAppSelector } from "../store";
 import { closeProjectFilter, showToast } from "../store/uiSlice";
 import { buildProjectsSearch, useHash } from "../hooks/useHash";
 import { useBackdropClose } from "../hooks/useBackdropClose";
+import { ProjectIcon } from "./ProjectIcon";
 
 const NO_PROJECT_KEY = "(no project)";
 
 interface ProjectRow {
   name: string;
+  iconSvg: string | null;
   count: number;
   registered: boolean;
 }
@@ -37,6 +39,7 @@ export function ProjectFilterModal() {
   const projects = useMemo<ProjectRow[]>(() => {
     const rows: ProjectRow[] = (projectsData?.projects ?? []).map((p) => ({
       name: p.name,
+      iconSvg: p.icon_svg,
       count: p.count,
       registered: p.registered,
     }));
@@ -44,6 +47,7 @@ export function ProjectFilterModal() {
     if (noProjectCount > 0) {
       rows.push({
         name: NO_PROJECT_KEY,
+        iconSvg: null,
         count: noProjectCount,
         registered: false,
       });
@@ -290,6 +294,7 @@ export function ProjectFilterModal() {
                     onChange={() => toggle(p.name)}
                     disabled={busy}
                   />
+                  <ProjectIcon svg={p.iconSvg} size={16} />
                   <span className="pf-name">
                     {p.name}
                     {!isNoBucket && p.count === 0 && (

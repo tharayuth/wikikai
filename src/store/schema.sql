@@ -9,10 +9,14 @@
 -- used by the `?projects=1,2` menu-filter query param. `name` stays the
 -- UNIQUE business key — `knowledge.project` and `project_permissions`
 -- still reference it by name, so the id is additive, not a new FK target.
+--
+-- `icon` is the Lucide name of the icon beside the project's name, e.g.
+-- `credit-card`. NULL = none chosen.
 CREATE TABLE IF NOT EXISTS projects (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   name        TEXT NOT NULL UNIQUE,
-  created_at  TEXT NOT NULL
+  created_at  TEXT NOT NULL,
+  icon        TEXT
 );
 
 -- ───── Knowledge: container/document ─────

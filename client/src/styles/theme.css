@@ -938,6 +938,14 @@ button.ki-id-badge::after {
   border-color: var(--accent);
   color: #fff;
 }
+/* A project's icon: the chosen one in the accent colour, the folder that stands in
+   for one kept quiet. */
+.project-icon {
+  flex: 0 0 auto;
+  color: var(--accent-strong);
+}
+.project-icon.none { color: var(--text-3); }
+.sidebar-group-title .project-icon { margin-right: 3px; }
 .sidebar-group-title .group-name {
   /* A long word breaks instead of running out of the sidebar. */
   min-width: 0;
@@ -3416,6 +3424,42 @@ button.ki-id-badge::after {
   border: 1px solid var(--border);
   padding: 1px 7px; border-radius: 10px;
 }
+
+/* ───── Project icon picker ───── */
+.project-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 4px;
+  padding: 12px 18px 18px;
+  overflow-y: auto;
+  /* A short list keeps the dialog's height, so it does not jump while typing. */
+  min-height: 200px;
+  align-content: start;
+}
+.project-icon-modal .pf-add-input { width: 100%; box-sizing: border-box; }
+.project-icon-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.project-icon-choice .project-icon { color: var(--text-2); }
+.project-icon-choice:hover {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+.project-icon-choice.active {
+  background: var(--accent-light);
+  border-color: var(--accent);
+}
+.project-icon-choice:hover .project-icon,
+.project-icon-choice.active .project-icon { color: var(--accent-strong); }
+.project-icon-grid .tag-filter-empty { grid-column: 1 / -1; }
 
 /* ───── Sidebar tag filter modal ───── */
 .tag-filter-modal-title {

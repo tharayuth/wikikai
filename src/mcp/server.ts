@@ -10,6 +10,8 @@ import {
   AddLinesSchema,
   AddPageSchema,
   AddTaskSchema,
+  EditProjectSchema,
+  ListProjectsSchema,
   AppendTableRowsSchema,
   DeleteKnowledgeSchema,
   DeletePageSchema,
@@ -455,6 +457,28 @@ export function createMcpServer(
       inputSchema: shapeOf(ToggleTaskSchema),
     },
     async (input) => jsonContent(await handlers.toggle_task(input)),
+  );
+
+  // ─── Projects ───
+  server.registerTool(
+    "list_projects",
+    {
+      title: "List projects",
+      description: "Every project you can see, with its icon (null: none chosen) and document count.",
+      inputSchema: shapeOf(ListProjectsSchema),
+    },
+    async (input) => jsonContent(await handlers.list_projects(input)),
+  );
+
+  server.registerTool(
+    "edit_project",
+    {
+      title: "Set project icon",
+      description:
+        "Set the icon beside a project's name: pick one that fits what the project is about. An unknown name fails with close ones listed.",
+      inputSchema: shapeOf(EditProjectSchema),
+    },
+    async (input) => jsonContent(await handlers.edit_project(input)),
   );
 
   // ─── Project tasks ───
