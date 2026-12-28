@@ -349,6 +349,19 @@ CREATE TABLE IF NOT EXISTS task_links (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_task_links_task ON task_links(task_id);
+
+-- Running comments on a task, by people and agents. Adding one leaves the task's
+-- row and `version` alone. See store/taskComments.ts.
+CREATE TABLE IF NOT EXISTS task_comments (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  task_id    INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+  body       TEXT NOT NULL,                 -- markdown
+  source     TEXT NOT NULL CHECK (source IN ('mcp', 'web')),
+  author_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL,
+  edited_at  TEXT                           -- NULL = as first written
+);
+CREATE INDEX IF NOT EXISTS idx_task_comments_task ON task_comments(task_id);
 -- NOTE: `activity_log.project_id`, `task_id` and `task_title` are added by the
 -- in-place migration in db.ts, for the same reason as `activity_log.user_id`.
 

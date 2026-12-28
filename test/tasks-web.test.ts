@@ -268,4 +268,49 @@ describe("task routes", () => {
     expect(res.status).toBe(409);
     expect(res.body.error).toMatch(/1 task/);
   });
+
+  describe("comments", () => {
+    type Comment = { id: number; body: string; html: string; ai: boolean; can_edit: boolean; can_delete: boolean };
+    let taskId: number;
+    const post = (cookie: string, body: unknown) =>
+      api().post(`/api/tasks/${taskId}/comments`).set("Cookie", cookie).send(body as object);
+    const list = async (cookie: string): Promise<Comment[]> =>
+      (await api().get(`/api/tasks/${taskId}/comments`).set("Cookie", cookie)).body.comments;
+
+    beforeEach(() => {
+      taskId = tasks.add(projectId, { title: "T" }).id;
+    });
+
+    it("are added by editors, rendered, and read by viewers", async () => {
+      const added = await post(aliceCookie, { body: "**Done** with it" });
+      expect(added.status).toBe(201);
+      expect(added.body).toMatchObject({
+        task_id: taskId, body: "**Done** with it", ai: false, author: { display_name: "Alice" }, can_edit: true, can_delete: true,
+      });
+      expect(added.body.html).toContain("<strong>Done</strong>");
+      expect((await post(carolCookie, { body: "x" })).status).toBe(403);
+      expect((await post(aliceCookie, { body: "  " })).status).toBe(400);
+      expect((await list(carolCookie))[0]).toMatchObject({ body: "**Done** with it", can_edit: false, can_delete: false });
+      expect((await api().get(`/api/tasks/${taskId}/comments`).set("Cookie", daveCookie)).status).toBe(403);
+      expect((await api().get(`/api/tasks/${taskId}/comments`)).status).toBe(401);
+      expect((await api().get(`/api/tasks/9999/comments`).set("Cookie", aliceCookie)).status).toBe(404);
+    });
+
+    it("are reworded only by their author, and deleted by the author or an admin", async () => {
+      const mine = (await post(aliceCookie, { body: "Mine" })).body as Comment;
+      const theirs = (await post(adminCookie, { body: "Theirs" })).body as Comment;
+      expect((await list(aliceCookie)).map((c) => [c.can_edit, c.can_delete])).toEqual([[true, true], [false, false]]);
+      expect((await list(adminCookie)).map((c) => [c.can_edit, c.can_delete])).toEqual([[false, true], [true, true]]);
+      const at = (id: number) => `/api/task-comments/${id}`;
+
+      const saved = await api().patch(at(mine.id)).set("Cookie", aliceCookie).send({ body: "Mine, better" });
+      expect(saved.body).toMatchObject({ body: "Mine, better", edited_at: expect.any(String) });
+      expect((await api().patch(at(mine.id)).set("Cookie", adminCookie).send({ body: "x" })).status).toBe(403);
+      expect((await api().patch(at(theirs.id)).set("Cookie", aliceCookie).send({ body: "x" })).status).toBe(403);
+      expect((await api().delete(at(theirs.id)).set("Cookie", aliceCookie)).status).toBe(403);
+      expect((await api().delete(at(mine.id)).set("Cookie", adminCookie)).status).toBe(200);
+      expect((await api().delete(at(mine.id)).set("Cookie", adminCookie)).status).toBe(404);
+      expect((await list(aliceCookie)).map((c) => c.body)).toEqual(["Theirs"]);
+    });
+  });
 });

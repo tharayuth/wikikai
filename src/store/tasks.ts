@@ -5,6 +5,7 @@ import { getCallContext } from "../lib/callContext.js";
 import { emitEvent } from "../lib/events.js";
 import { placeTaskFiles } from "./filePlacement.js";
 import { MilestoneStore } from "./milestones.js";
+import { TaskCommentStore } from "./taskComments.js";
 import { rankRecords } from "./search/records.js";
 import { buildExcerpt } from "./search/snippet.js";
 import {
@@ -67,7 +68,7 @@ export interface TaskLinkInput {
   label?: string;
 }
 
-/** What a board or a list needs: no description or links. */
+/** What a board or a list needs: no description, links or comments. */
 export interface TaskRow {
   id: number;
   project_id: number;
@@ -86,6 +87,7 @@ export interface TaskRow {
   due_date: string | null;
   labels: string[];
   blocked_reason: string | null;
+  comment_count: number;
   version: number;
   updated_at: string;
   archived: boolean;
@@ -202,11 +204,13 @@ interface TaskDbRow {
   updated_at: string;
   version: number;
   archived_at: string | null;
+  comment_count: number;
 }
 
 const SELECT_TASK = `
   SELECT t.*, p.name AS project_name, u.display_name AS assignee_name,
-         m.name AS module_name, c.name AS column_name, ms.name AS milestone_name
+         m.name AS module_name, c.name AS column_name, ms.name AS milestone_name,
+         (SELECT COUNT(*) FROM task_comments tc WHERE tc.task_id = t.id) AS comment_count
   FROM tasks t
   JOIN projects p ON p.id = t.project_id
   JOIN task_modules m ON m.id = t.module_id
@@ -308,6 +312,7 @@ function toRow(r: TaskDbRow): TaskRow {
     due_date: r.due_date,
     labels: parseLabels(r.labels),
     blocked_reason: r.blocked_reason,
+    comment_count: r.comment_count,
     version: r.version,
     updated_at: r.updated_at,
     archived: r.archived_at !== null,
@@ -335,6 +340,7 @@ export class TaskStore {
   private readonly aclEnabled: boolean;
   readonly modules: TaskModuleStore;
   readonly milestones: MilestoneStore;
+  readonly comments: TaskCommentStore;
 
   constructor(
     private readonly db: Db,
@@ -344,6 +350,7 @@ export class TaskStore {
     this.aclEnabled = opts.aclEnabled ?? true;
     this.modules = new TaskModuleStore(db, activityLog);
     this.milestones = new MilestoneStore(db, activityLog);
+    this.comments = new TaskCommentStore(db, activityLog);
   }
 
   // ─── Projects ───
@@ -465,7 +472,7 @@ export class TaskStore {
     return opts.limit != null ? out.slice(0, opts.limit) : out;
   }
 
-  /** Ranked text search over titles, descriptions, blocked reasons and labels.
+  /** Ranked text search over titles, descriptions, blocked reasons, comments and labels.
    *  `projectIds` is the caller's scope; leaving it out means every project. */
   searchRanked(query: string, scope: { projectIds?: number[]; includeArchived?: boolean }): TaskSearchResult[] {
     const conditions: string[] = [];
@@ -478,11 +485,12 @@ export class TaskStore {
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const rows = this.db.prepare(`${SELECT_TASK} ${where}`).all(...params) as TaskDbRow[];
     const byId = new Map(rows.map((r) => [r.id, r]));
+    const comments = this.comments.textByTask();
     const hits = rankRecords(
       rows.map((r) => ({
         id: r.id,
         title: r.title,
-        body: [r.description, r.blocked_reason].filter(Boolean).join("\n"),
+        body: [r.description, r.blocked_reason, comments.get(r.id)].filter(Boolean).join("\n"),
         keywords: parseLabels(r.labels),
       })),
       query,

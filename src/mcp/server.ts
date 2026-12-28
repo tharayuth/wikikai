@@ -30,6 +30,7 @@ import {
   GetBlockSchema,
   GetExampleSchema,
   GetImageSchema,
+  AddTaskCommentSchema,
   EditBoardInstructionsSchema,
   GetKnowledgeSchema,
   GetOutlineSchema,
@@ -501,7 +502,7 @@ export function createMcpServer(
     {
       title: "List tasks",
       description:
-        "Board tasks in order, as compact rows (no description or links). `instructions` are the project's standing rules for its boards, General's for all of them: follow them in any board work. To pick up work, pass `next: true`, then claim it with edit_task: its `version`, status `doing`, assignee `me`, your `session_id`. STALE means another session took it; list again.",
+        "Board tasks in order, as compact rows (no description or links). `instructions` are the project's standing rules for its boards, General's for all of them: follow them in any board work. To pick up work, pass `next: true`, then claim it with edit_task: its `version`, status `doing`, assignee `me`, your `session_id`. STALE means another session took it; list again. If its `comment_count` isn't 0, read them with get_task.",
       inputSchema: shapeOf(ListTasksSchema),
     },
     async (input) => jsonContent(await handlers.list_tasks(input)),
@@ -511,7 +512,7 @@ export function createMcpServer(
     "get_task",
     {
       title: "Read task",
-      description: "One board task in full, with its description and links, and the `instructions` of its board.",
+      description: "One board task in full, with its links, the `instructions` of its board, and its `comments`, oldest first: they can correct the description.",
       inputSchema: shapeOf(GetTaskSchema),
     },
     async (input) => jsonContent(await handlers.get_task(input)),
@@ -526,6 +527,17 @@ export function createMcpServer(
       inputSchema: shapeOf(EditTaskSchema),
     },
     async (input) => jsonContent(await handlers.edit_task(input)),
+  );
+
+  server.registerTool(
+    "add_task_comment",
+    {
+      title: "Comment on task",
+      description:
+        "Add news to a board task without rewriting its description: progress, a finding, a decision, a question. Never makes the task STALE. People see it marked as written by AI. get_task reads them.",
+      inputSchema: shapeOf(AddTaskCommentSchema),
+    },
+    async (input) => jsonContent(await handlers.add_task_comment(input)),
   );
 
   server.registerTool(

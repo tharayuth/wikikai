@@ -2,7 +2,7 @@ import type { Db } from "./db.js";
 import type { PageStore } from "./pages.js";
 import { extractImageHashesSet, type ImageStore } from "./images.js";
 import { extractFileHashesSet, type FileStore } from "./files.js";
-import { isHeld } from "./filePlacement.js";
+import { TASK_TEXTS, isHeld } from "./filePlacement.js";
 
 /**
  * Deferred garbage collection for content-addressed assets (`images`, `files`).
@@ -60,8 +60,8 @@ export function markDroppedRefs(
 interface SweepOptions {
   db: Db;
   table: AssetTable;
-  /** Hashes held by a project, or referenced by live page content and task
-   *  descriptions (lowercased). */
+  /** Hashes held by a project, or referenced by live page content, tasks and
+   *  their comments (lowercased). */
   liveRefs: Set<string>;
   /** Hashes referenced by stored revisions. Lazy: only a sweep that actually
    *  has something due pays for the revision scan. */
@@ -111,17 +111,17 @@ export function sweepOrphans(opts: SweepOptions): number {
 }
 
 /**
- * Asset hashes mentioned in task descriptions. Read through the sweep's own
+ * Asset hashes mentioned in task descriptions and comments. Read through the sweep's own
  * `db`, so no caller can forget to count tasks. Archived tasks count: one
  * unarchive brings the description back.
  */
-function taskDescriptionRefs(db: Db, extract: (content: string) => Set<string>): Set<string> {
+function taskRefs(db: Db, extract: (content: string) => Set<string>): Set<string> {
   const out = new Set<string>();
   const rows = db
-    .prepare(`SELECT description FROM tasks WHERE description <> ''`)
-    .iterate() as IterableIterator<{ description: string }>;
+    .prepare(`SELECT text FROM ${TASK_TEXTS} WHERE text <> ''`)
+    .iterate() as IterableIterator<{ text: string }>;
   for (const row of rows) {
-    for (const hash of extract(row.description)) out.add(hash);
+    for (const hash of extract(row.text)) out.add(hash);
   }
   return out;
 }
@@ -147,7 +147,7 @@ export function sweepOrphanedAssets(opts: {
     liveRefs: new Set([
       ...held,
       ...pages.allReferencedImageHashes(),
-      ...taskDescriptionRefs(db, extractImageHashesSet),
+      ...taskRefs(db, extractImageHashesSet),
     ]),
     revisionRefs: () => pages.allRevisionImageHashes(),
     remove: (hash) => images.remove(hash),
@@ -161,7 +161,7 @@ export function sweepOrphanedAssets(opts: {
         liveRefs: new Set([
           ...held,
           ...pages.allReferencedFileHashes(),
-          ...taskDescriptionRefs(db, extractFileHashesSet),
+          ...taskRefs(db, extractFileHashesSet),
         ]),
         revisionRefs: () => pages.allRevisionFileHashes(),
         remove: (hash) => files.remove(hash),

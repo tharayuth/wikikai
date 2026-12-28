@@ -6,6 +6,7 @@ import {
   DOCUMENTS_FOLDER,
   FILE_NAME_MAX,
   FOLDER_NAME_MAX,
+  TASK_TEXTS,
   assetRefs,
   cleanFileName,
   dropEmptyDocumentFolders,
@@ -598,11 +599,17 @@ export class ProjectFileStore {
   private tasksWithFiles(projectId: number): { id: number; title: string; hashes: Set<string> }[] {
     const rows = this.db
       .prepare(
-        `SELECT id, title, description FROM tasks
-         WHERE project_id = ? AND (description LIKE '%/img/%' OR description LIKE '%/file/%') ORDER BY id`,
+        `SELECT task_id, title, text FROM ${TASK_TEXTS}
+         WHERE project_id = ? AND (text LIKE '%/img/%' OR text LIKE '%/file/%') ORDER BY task_id`,
       )
-      .all(projectId) as { id: number; title: string; description: string }[];
-    return rows.map((t) => ({ id: t.id, title: t.title, hashes: new Set(assetRefs(t.description).map((r) => r.hash)) }));
+      .all(projectId) as { task_id: number; title: string; text: string }[];
+    const out = new Map<number, { id: number; title: string; hashes: Set<string> }>();
+    for (const { task_id, title, text } of rows) {
+      const task = out.get(task_id) ?? { id: task_id, title, hashes: new Set<string>() };
+      out.set(task_id, task);
+      for (const ref of assetRefs(text)) task.hashes.add(ref.hash);
+    }
+    return [...out.values()];
   }
 
   /** Every file's users in one pass, for the listing. */

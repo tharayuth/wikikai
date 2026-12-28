@@ -7012,6 +7012,11 @@ button.ki-id-badge::after {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 2px 5px; border-radius: 4px; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
+.task-card-comments {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: auto;
+  white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.task-list td .task-card-comments { margin-left: 8px; font-size: 11px; color: var(--text-3); vertical-align: middle; }
 .task-overdue { color: var(--red); font-weight: 600; }
 .task-card-due.task-overdue { background: var(--red-light); color: var(--red-text); }
 .task-card-labels { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; max-width: 100%; }
@@ -7089,9 +7094,10 @@ button.ki-id-badge::after {
 .task-modal { max-width: 720px; width: 100%; }
 .task-modal-body {
   display: flex; flex-direction: column; gap: 12px;
-  padding: 14px 18px 18px;
+  padding: 14px 18px 0;
   max-height: 80vh; overflow-y: auto;
 }
+.task-modal-body > p { margin-bottom: 14px; }
 .task-modal-stale {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding: 10px 12px;
@@ -7131,9 +7137,44 @@ input[type="date"]:not(:disabled)::-webkit-calendar-picker-indicator { cursor: p
 .task-link-form input { flex: 1; min-width: 140px; }
 .task-session { display: flex; gap: 6px; flex-wrap: wrap; }
 .task-session input { flex: 1; min-width: 180px; }
-.task-modal-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Stays in view: comments can make the window long. */
+.task-modal-actions {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  position: sticky; bottom: 0; z-index: 2;
+  margin: 0 -18px; padding: 10px 18px 14px;
+  border-top: 1px solid var(--border); background: var(--surface);
+}
 .task-modal-spacer { flex: 1; }
 .modal .task-field textarea { min-height: 160px; }
+.modal .task-comments textarea { min-height: 0; width: 100%; resize: vertical; }
+.task-comments { gap: 8px; scroll-margin-top: 12px; }
+.task-modal-comments {
+  display: inline-flex; align-items: center; gap: 5px; margin: 0 auto 0 12px;
+  padding: 3px 9px; border: 1px solid var(--border); border-radius: 999px;
+  background: none; color: var(--text-2); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+}
+.task-modal-comments:hover { border-color: var(--accent); color: var(--accent-strong); }
+.task-comment-form { display: flex; flex-direction: column; gap: 6px; }
+.task-comment-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-weight: 400; color: var(--text-3); }
+.task-comment-none { margin: 0; font-size: 13px; font-weight: 400; color: var(--text-3); }
+.task-comment-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; font-weight: 400; }
+.task-comment-list > li { display: flex; gap: 8px; }
+.task-comment-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.task-comment-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 20px; color: var(--text-3); }
+.task-comment-head strong { color: var(--text); font-size: 13px; }
+.task-comment-ai {
+  padding: 0 5px; border-radius: 4px;
+  background: var(--purple-light); color: var(--purple-text);
+  font-size: 10.5px; font-weight: 600; line-height: 1.6;
+}
+.task-comment-actions { margin-left: auto; display: inline-flex; gap: 10px; }
+.task-comment-actions button { padding: 0; border: 0; background: none; color: var(--text-3); font: inherit; cursor: pointer; }
+.task-comment-actions button:hover { color: var(--accent-strong); text-decoration: underline; }
+.task-comment-body {
+  padding: 0; border: 0; box-shadow: none; background: none;
+  font-size: 13px; color: var(--text); overflow-wrap: anywhere;
+}
+.task-comment-body > :last-child { margin-bottom: 0; }
 
 /* ─── Tasks on the calendar ─── */
 .cal-task {

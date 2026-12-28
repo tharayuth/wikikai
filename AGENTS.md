@@ -74,13 +74,14 @@ src/
   store/pages.ts       page CRUD + line-range ops + FTS sync
   store/tasks.ts       project tasks: where a task lands, claims, validation — every task rule
   store/taskModules.ts a project's boards: modules, custom columns, name resolution
+  store/taskComments.ts the running comments on a task, by people and agents
   store/milestones.ts  a project's milestones: named dates on the Gantt that tasks can join
   store/notes.ts       Keep-style notes on a project: content versioning, pin, archive, trash
   store/projectFiles.ts a project's Files tab: folders, listing, uploads, rename, move, delete
   store/filePlacement.ts how files get there by themselves: page and task saves, moves, the repair on open
   store/orphanGc.ts    deletes stored bytes that no page, task or project holds
   store/schema.sql     SQLite schema (knowledge, pages, pages_fts)
-  mcp/server.ts        registers 48 tools on McpServer (input schemas come from handlers.ts)
+  mcp/server.ts        registers 49 tools on McpServer (input schemas come from handlers.ts)
   mcp/handlers.ts      Zod schemas + tool impls — single source of truth for tool shapes
   mcp/examples.ts      get_example helper (outline + slice)
   examples/*.md        markdown reference content (copied to dist/ by build:assets)

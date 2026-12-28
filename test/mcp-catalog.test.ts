@@ -27,9 +27,10 @@ describe("MCP tool catalog", () => {
     // client pays for it at the start of every session. It rose from 40,000 for
     // `module` and `column` on the task tools, from 41,000 for the four note tools,
     // from 44,000 for the two project tools, from 45,000 for the two file tools and
-    // `project` and `folder` on uploads, and from 47,000 for board instructions: by then every description held only
-    // what an agent needs to call the tool correctly.
-    expect(size, `catalog is ${size} chars`).toBeLessThan(48_000);
+    // `project` and `folder` on uploads, from 47,000 for board instructions, and from
+    // 48,000 for task comments: by then every description held only what an agent
+    // needs to call the tool correctly.
+    expect(size, `catalog is ${size} chars`).toBeLessThan(49_000);
   });
 
   it("gives every tool a description", async () => {
@@ -52,8 +53,9 @@ describe("MCP tool catalog", () => {
 
   it("exposes the task tools, with no way to delete", async () => {
     const names = (await listTools()).map((t) => t.name);
-    expect(names).toEqual(expect.arrayContaining(["add_task", "list_tasks", "get_task", "edit_task", "edit_board_instructions"]));
+    expect(names).toEqual(expect.arrayContaining(["add_task", "list_tasks", "get_task", "edit_task", "add_task_comment", "edit_board_instructions"]));
     expect(names).not.toContain("delete_task");
+    expect(names).not.toContain("delete_task_comment");
   });
 
   it("exposes the file tools, with no way to delete", async () => {

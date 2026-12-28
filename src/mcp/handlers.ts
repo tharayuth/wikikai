@@ -792,6 +792,9 @@ const TASK_DATE_NOTE = "YYYY-MM-DD.";
 
 const TASK_COLUMN_NOTE = "Column name in the module; status follows it.";
 
+/** How many comments get_task returns unasked: a long-running task gathers many. */
+const DEFAULT_COMMENTS = 20;
+
 const TaskLinkSchema = z.object({
   url: z.string().max(2000).describe("http(s) URL or path like /&3/#12."),
   label: z.string().max(200).optional(),
@@ -855,6 +858,12 @@ export const EditBoardInstructionsSchema = z.object({
 
 export const GetTaskSchema = z.object({
   task_id: z.number().int().positive(),
+  all_comments: z.boolean().optional().describe(`Default: only the latest ${DEFAULT_COMMENTS}.`),
+});
+
+export const AddTaskCommentSchema = z.object({
+  task_id: z.number().int().positive(),
+  body: z.string().min(1).describe("Markdown."),
 });
 
 export const EditTaskSchema = z.object({
@@ -1051,8 +1060,20 @@ export interface TaskListEntry {
   due_date: string | null;
   labels: string[];
   blocked_reason: string | null;
+  comment_count: number;
   version: number;
   url: string;
+}
+
+/** A comment as an agent reads it: names, not account ids. */
+export interface TaskCommentEntry {
+  id: number;
+  author: string | null;
+  /** Written by an agent, acting for `author`. */
+  ai: boolean;
+  body: string;
+  created_at: string;
+  edited_at?: string;
 }
 
 function taskUrl(ctx: HandlerContext, projectId: number, taskId: number): string {
@@ -1108,6 +1129,7 @@ export type ToolInputs = {
   list_tasks: z.infer<typeof ListTasksSchema>;
   edit_board_instructions: z.infer<typeof EditBoardInstructionsSchema>;
   get_task: z.infer<typeof GetTaskSchema>;
+  add_task_comment: z.infer<typeof AddTaskCommentSchema>;
   edit_task: z.infer<typeof EditTaskSchema>;
   add_note: z.infer<typeof AddNoteSchema>;
   list_notes: z.infer<typeof ListNotesSchema>;
@@ -1599,7 +1621,8 @@ export interface ToolHandlers {
   edit_board_instructions(
     input: ToolInputs["edit_board_instructions"],
   ): Promise<{ project: string; module: string; version: number; url: string }>;
-  get_task(input: ToolInputs["get_task"]): Promise<TaskResult & Governed>;
+  get_task(input: ToolInputs["get_task"]): Promise<TaskResult & Governed & { comments: TaskCommentEntry[] }>;
+  add_task_comment(input: ToolInputs["add_task_comment"]): Promise<{ id: number; task_id: number; url: string }>;
   edit_task(input: ToolInputs["edit_task"]): Promise<TaskResult>;
   add_note(input: ToolInputs["add_note"]): Promise<NoteResult>;
   list_notes(input: ToolInputs["list_notes"]): Promise<{ notes: NoteListEntry[]; total: number }>;
@@ -1797,6 +1820,7 @@ export function buildToolHandlers(
     due_date: row.due_date,
     labels: row.labels,
     blocked_reason: row.blocked_reason,
+    comment_count: row.comment_count,
     version: row.version,
     url: taskUrl(ctx, row.project_id, row.id),
   });
@@ -3343,7 +3367,28 @@ export function buildToolHandlers(
       const task = tasks.get(parsed.task_id);
       if (!task) throw new Error(`task T${parsed.task_id} not found`);
       gateReadByProject(task.project);
-      return { ...governing(task.project_id, task.module_id), ...withTaskUrl(task) };
+      const comments = tasks.comments.list(task.id, parsed.all_comments ? undefined : DEFAULT_COMMENTS);
+      return {
+        ...governing(task.project_id, task.module_id),
+        ...withTaskUrl(task),
+        comments: comments.map((c) => ({
+          id: c.id,
+          author: c.author?.display_name ?? null,
+          ai: c.ai,
+          body: c.body,
+          created_at: c.created_at,
+          ...(c.edited_at === null ? {} : { edited_at: c.edited_at }),
+        })),
+      };
+    },
+
+    async add_task_comment(input) {
+      const parsed = AddTaskCommentSchema.parse(input);
+      const task = tasks.get(parsed.task_id);
+      if (!task) throw new Error(`task T${parsed.task_id} not found`);
+      gateEditByProject(task.project);
+      const { id } = tasks.comments.add(task.id, parsed.body);
+      return { id, task_id: task.id, url: taskUrl(ctx, task.project_id, task.id) };
     },
 
     async edit_task(input) {

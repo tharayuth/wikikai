@@ -7,6 +7,7 @@ import {
 } from "../store/api";
 import { buildTaskLink, currentQueryString, navigateTo } from "../hooks/useHash";
 import { useBackdropClose } from "../hooks/useBackdropClose";
+import { timeAgo } from "../lib/timeAgo";
 
 /**
  * Tall, scrollable audit-log dialog opened from the topbar. Lists
@@ -86,12 +87,12 @@ export function ActivityLogModal(): JSX.Element | null {
 
 function ActivityRow({ entry }: { entry: ActivityLogEntry }): JSX.Element {
   const dispatch = useAppDispatch();
-  const time = formatTime(entry.created_at);
+  const time = timeAgo(entry.created_at);
   const tag = describeAction(entry.action);
   const targetText = describeTarget(entry);
   const taskJumpable =
-    entry.target === "board_task" &&
-    entry.action !== "delete" &&
+    // A deleted comment leaves its task to jump to; a deleted task does not.
+    (entry.target === "task_comment" || (entry.target === "board_task" && entry.action !== "delete")) &&
     entry.project_id != null &&
     entry.task_id != null;
   const jumpable =
@@ -151,20 +152,6 @@ function ActivityRow({ entry }: { entry: ActivityLogEntry }): JSX.Element {
       </div>
     </li>
   );
-}
-
-function formatTime(iso: string): string {
-  const t = new Date(iso);
-  const diff = Date.now() - t.getTime();
-  const sec = Math.floor(diff / 1000);
-  if (sec < 60) return `${sec}s ago`;
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min}m ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  const d = Math.floor(hr / 24);
-  if (d < 30) return `${d}d ago`;
-  return t.toLocaleDateString();
 }
 
 function describeAction(action: ActivityLogEntry["action"]): string {
@@ -239,6 +226,8 @@ function describeTarget(entry: ActivityLogEntry): string {
     }
     case "board_task":
       return `board task T${entry.task_id ?? "?"}${entry.task_title ? ` "${entry.task_title}"` : ""}`;
+    case "task_comment":
+      return `comment on T${entry.task_id ?? "?"}${entry.task_title ? ` "${entry.task_title}"` : ""}`;
     case "board_module":
       return `module "${entry.task_title ?? "?"}"`;
     case "board_column":

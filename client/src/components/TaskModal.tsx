@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useAppDispatch, useAppSelector } from "../store";
+import { useAppDispatch } from "../store";
 import { showToast } from "../store/uiSlice";
 import {
   useDeleteTaskMutation,
@@ -14,7 +14,6 @@ import {
   type TaskDetail,
   type TaskPatch,
 } from "../store/api";
-import { useMermaidCharts } from "../hooks/useMermaidCharts";
 import { openDatePicker } from "../lib/datePicker";
 import { writeClipboard } from "../lib/badgeMenu";
 import { apiErrorMessage, boardColumns, columnKey, columnLabel } from "../lib/taskBoard";
@@ -28,6 +27,9 @@ import {
   type TaskDraft,
 } from "../lib/taskDraft";
 import { useBackdropClose } from "../hooks/useBackdropClose";
+import { CommentIcon } from "./CommentCount";
+import { TaskComments } from "./TaskComments";
+import { TaskMarkdown } from "./TaskMarkdown";
 
 interface Props {
   projectId: number;
@@ -47,7 +49,6 @@ interface Props {
  */
 export function TaskModal({ projectId, taskId, onClose }: Props): JSX.Element {
   const dispatch = useAppDispatch();
-  const theme = useAppSelector((s) => s.ui.theme);
   const taskQuery = useGetTaskQuery(taskId);
   const rendered = useGetTaskRenderedQuery(taskId);
   const board = useListProjectTasksQuery({ projectId });
@@ -70,7 +71,10 @@ export function TaskModal({ projectId, taskId, onClose }: Props): JSX.Element {
     [],
   );
   const [editingDescription, setEditingDescription] = useState(false);
-  const [bodyEl, setBodyEl] = useState<HTMLElement | null>(null);
+  const [commentUnsaved, setCommentUnsaved] = useState(false);
+  const commentUnsavedRef = useRef(false);
+  const commentsRef = useRef<HTMLElement>(null);
+  commentUnsavedRef.current = commentUnsaved;
   const [newLinkUrl, setNewLinkUrl] = useState("");
   const [newLinkLabel, setNewLinkLabel] = useState("");
 
@@ -78,9 +82,10 @@ export function TaskModal({ projectId, taskId, onClose }: Props): JSX.Element {
   const canEdit = board.data?.can_edit ?? false;
   const isAdmin = me.data?.user?.is_admin === true || me.data?.auth_enabled === false;
   const dirty = base !== null && draft !== null && patchFrom(draft, base) !== null;
+  const unsaved = dirty || commentUnsaved;
   const loadStatus = (taskQuery.error as { status?: number } | undefined)?.status;
   // A 404 only replaces the form when there is nothing typed to keep.
-  const gone = loadStatus === 404 && !dirty;
+  const gone = loadStatus === 404 && !unsaved;
   const stale = base !== null && changedElsewhere(dirty, base.version, task?.version);
 
   useEffect(() => {
@@ -89,30 +94,18 @@ export function TaskModal({ projectId, taskId, onClose }: Props): JSX.Element {
     setDraft(draftOf(task));
   }, [task, dirty, base?.version]);
 
-  // Toggling a task list box is keyed by page, so a box here could never save.
-  useEffect(() => {
-    if (!bodyEl) return;
-    bodyEl.querySelectorAll<HTMLInputElement>('input[type="checkbox"]').forEach((box) => {
-      box.disabled = true;
-    });
-  }, [bodyEl, rendered.data]);
-
-  useMermaidCharts(editingDescription ? null : bodyEl, [rendered.data ?? "", theme], theme, undefined, {
-    readOnly: true,
-  });
-
   // A relative link in a description does a full page load and bypasses
   // requestClose(), as does closing the tab. Ask the browser to confirm both.
   // Back is not intercepted.
   useEffect(() => {
-    if (!dirty) return;
+    if (!unsaved) return;
     const warn = (e: BeforeUnloadEvent): void => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [unsaved]);
 
   const requestClose = (): void => {
-    if (dirty && !window.confirm("Discard your unsaved changes to this task?")) return;
+    if (unsaved && !window.confirm("Discard your unsaved changes to this task?")) return;
     onClose();
   };
 
@@ -140,7 +133,8 @@ export function TaskModal({ projectId, taskId, onClose }: Props): JSX.Element {
         const done = closesAfterSave(draftRef.current, draft);
         setBase(next);
         setDraft((current) => (current ? draftAfterSave(current, draft, next) : current));
-        if (done) onClose();
+        // A comment still being written keeps the window open.
+        if (done && !commentUnsavedRef.current) onClose();
       })
       .catch(toastError("Could not save the task"));
   };
@@ -229,6 +223,17 @@ export function TaskModal({ projectId, taskId, onClose }: Props): JSX.Element {
       >
         <div className="modal-header cal-panel-header">
           <span>T{taskId}</span>
+          {/* The comments start below the fold, so say they are there. */}
+          {task && !gone && (canEdit || task.comment_count > 0) && (
+            <button
+              type="button"
+              className="task-modal-comments"
+              onClick={() => commentsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            >
+              <CommentIcon size={14} />
+              Comments{task.comment_count > 0 ? ` ${task.comment_count}` : ""}
+            </button>
+          )}
           <button type="button" className="cal-panel-close" aria-label="Close" onClick={requestClose}>
             ×
           </button>
@@ -402,11 +407,7 @@ export function TaskModal({ projectId, taskId, onClose }: Props): JSX.Element {
                   onChange={(e) => set("description", e.target.value)}
                 />
               ) : (
-                <article
-                  ref={setBodyEl}
-                  className="markdown-body task-description"
-                  dangerouslySetInnerHTML={{ __html: rendered.data ?? "" }}
-                />
+                <TaskMarkdown html={rendered.data ?? ""} className="task-description" />
               )}
             </div>
 
@@ -474,6 +475,14 @@ export function TaskModal({ projectId, taskId, onClose }: Props): JSX.Element {
                 </button>
               </div>
             </div>
+
+            <TaskComments
+              taskId={taskId}
+              projectId={projectId}
+              canEdit={canEdit}
+              sectionRef={commentsRef}
+              onUnsaved={setCommentUnsaved}
+            />
 
             <div className="task-modal-actions">
               {canEdit && (

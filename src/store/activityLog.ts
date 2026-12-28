@@ -22,6 +22,7 @@ export type ActivityTarget =
   | "image"
   | "task"
   | "board_task"
+  | "task_comment"
   | "board_module"
   | "board_column"
   | "note"

@@ -180,7 +180,7 @@ export interface ActivityLogEntry {
   source: "mcp" | "web";
   tool_name: string | null;
   action: "add" | "edit" | "delete" | "reorder" | "toggle" | "caption" | "upload" | "resize";
-  target: "knowledge" | "page" | "block" | "image" | "task" | "board_task" | "board_module" | "board_column" | "note" | "milestone" | "file";
+  target: "knowledge" | "page" | "block" | "image" | "task" | "board_task" | "task_comment" | "board_module" | "board_column" | "note" | "milestone" | "file";
   knowledge_id: number | null;
   knowledge_title: string | null;
   page_id: number | null;
@@ -265,9 +265,24 @@ export interface TaskRow {
   due_date: string | null;
   labels: string[];
   blocked_reason: string | null;
+  comment_count: number;
   version: number;
   updated_at: string;
   archived: boolean;
+}
+
+export interface TaskComment {
+  id: number;
+  task_id: number;
+  body: string;
+  html: string;
+  /** Written by an agent, acting as `author`. */
+  ai: boolean;
+  author: TaskMember | null;
+  created_at: string;
+  edited_at: string | null;
+  can_edit: boolean;
+  can_delete: boolean;
 }
 
 export interface TaskDetail extends TaskRow {
@@ -761,6 +776,33 @@ export const portalApi = createApi({
     getTaskRendered: builder.query<string, number>({
       query: (id) => ({ url: `tasks/${id}/rendered`, responseHandler: (r) => r.text() }),
       providesTags: (_r, _e, id) => [{ type: "Task", id }],
+    }),
+
+    /** Oldest first. */
+    listTaskComments: builder.query<{ comments: TaskComment[] }, number>({
+      query: (taskId) => `tasks/${taskId}/comments`,
+      providesTags: (_r, _e, id) => [{ type: "Task", id }],
+    }),
+
+    addTaskComment: builder.mutation<TaskComment, { taskId: number; projectId: number; body: string }>({
+      query: ({ taskId, body }) => ({ url: `tasks/${taskId}/comments`, method: "POST", body: { body } }),
+      invalidatesTags: (_r, _e, arg) => [
+        { type: "Tasks", id: arg.projectId },
+        { type: "Task", id: arg.taskId },
+      ],
+    }),
+
+    editTaskComment: builder.mutation<TaskComment, { id: number; taskId: number; body: string }>({
+      query: ({ id, body }) => ({ url: `task-comments/${id}`, method: "PATCH", body: { body } }),
+      invalidatesTags: (_r, _e, arg) => [{ type: "Task", id: arg.taskId }],
+    }),
+
+    deleteTaskComment: builder.mutation<{ deleted: boolean }, { id: number; taskId: number; projectId: number }>({
+      query: ({ id }) => ({ url: `task-comments/${id}`, method: "DELETE" }),
+      invalidatesTags: (_r, _e, arg) => [
+        { type: "Tasks", id: arg.projectId },
+        { type: "Task", id: arg.taskId },
+      ],
     }),
 
     addTask: builder.mutation<
@@ -1544,6 +1586,10 @@ export const {
   useListProjectMembersQuery,
   useGetTaskQuery,
   useGetTaskRenderedQuery,
+  useListTaskCommentsQuery,
+  useAddTaskCommentMutation,
+  useEditTaskCommentMutation,
+  useDeleteTaskCommentMutation,
   useAddTaskMutation,
   useUpdateTaskMutation,
   useMoveTaskMutation,

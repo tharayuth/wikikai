@@ -89,7 +89,7 @@ export class BoardInstructionsStaleError extends TaskConflictError {
 }
 
 export class BoardItemNotFoundError extends Error {
-  constructor(kind: "module" | "column" | "milestone", id: number) {
+  constructor(kind: "module" | "column" | "milestone" | "comment" | "task", id: number) {
     super(`${kind} ${id} not found`);
     this.name = "BoardItemNotFoundError";
   }

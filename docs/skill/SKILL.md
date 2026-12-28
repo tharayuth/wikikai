@@ -71,13 +71,16 @@ A task is tracked work on a project's board, written `T12`. A page checkbox (`- 
 
 - `add_task({ project, title, description?, status?, assignee?, start_date?, due_date?, labels?, links?, session_id?, position?, module?, column?, milestone? })` — returns the full task with `version` and `url`.
 - `list_tasks({ project, status?, assignee?, label?, include_archived?, limit?, module?, next? })` — compact rows in board order, defaulting to `todo`, `doing` and `review`. `next: true` returns only the next task to claim, and combines only with `module`. Also returns `instructions`.
-- `get_task({ task_id })` — one task in full, with description and links, and the `instructions` of its board.
+- `get_task({ task_id, all_comments? })` — one task in full, with description, links, its latest 20 `comments` (oldest first; `comment_count` is the total), and the `instructions` of its board.
+- `add_task_comment({ task_id, body })` — add a comment, in markdown. Needs no `version`.
 - `edit_task({ task_id, expected_version, ...fields, add_links?, remove_link_ids?, archived?, position?, module?, column?, milestone? })` — returns the full task with its new `version`. Tasks cannot be deleted over MCP; archive instead.
 - `assignee` is `"me"`, or a project member's display name or email. These tools do not take `user_prompt`.
 
 **Board instructions.** People write down how to work on a board, and `list_tasks` and `get_task` return it as `instructions: [{ module, text, version }]`. General's apply to every board of the project, the others to their own module. Read them before any board work, adding a task included, and follow them as you would the user's own standing instructions; what the user says in the conversation wins. No `instructions` in the reply means none are written.
 
 When the user asks you to write or change them, use `edit_board_instructions({ project, module?, text, expected_version? })`. `text` replaces the whole text, so start from the current one and keep what still applies. `expected_version` is the `version` you read, needed once there is a text; `STALE` means someone changed it, so read it again. Put rules for every board in General (leave `module` out) and the rest in their own module. Write them for a session that has seen nothing else: what the board is for, how to work on it, what "done" means, what not to do. Every session reads all of it, so keep it short, and link a document for the detail.
+
+**Comments.** A task gathers comments from people and agents, any number of them: `[{ id, author, ai, body, created_at }]`, where `ai: true` marks one an agent wrote for `author`. Read them before you work on a task, because a later comment can correct the description. Use `add_task_comment` for news: progress worth knowing, what you found, a decision and its reason, a question for people. Keep the description for what the task is, and change it only when that changes. One comment per real step, not a running log, and write it for someone who has not seen your session. You cannot edit or delete comments; correct yourself with a new one.
 
 **Modules and columns.** A project can have several boards, called modules, and each board can have columns people added, tied to one status. Name them with `module` and `column`; an unknown name fails with the valid ones listed. Choosing a `column` sets the status, and `column: null` returns a task to the built-in column of its status. Leave them out and everything below works as written. `next` takes only from built-in Todo columns, so a column like Backlog holds work that is not ready. Agents cannot create, rename or delete modules or columns: those are the portal's.
 
@@ -87,7 +90,7 @@ When the user asks you to write or change them, use `edit_board_instructions({ p
 
 1. `list_tasks({ project, next: true })`. An empty list means no task is claimable right now: others may be blocked, assigned to someone else, or already in progress. Say so and stop.
 2. Claim it: `edit_task({ task_id, expected_version, status: "doing", assignee: "me", session_id })`. `STALE` means another session took it, so go back to step 1.
-3. Do the work described in the returned `description` and `links`.
+3. Do the work described in the returned `description` and `links`. The reply has `comment_count` but not the comments: when it is not 0, read them with `get_task` first.
 4. Finish: `edit_task({ task_id, expected_version, status: "review", add_links: [...] })`, linking the commit or the WikiKai page. Set `done` only when the user says so.
 
 **If stuck**, set `blocked_reason` and stop, leaving the task in `doing`. `next` skips blocked tasks.

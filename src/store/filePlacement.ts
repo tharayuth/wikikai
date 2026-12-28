@@ -157,7 +157,15 @@ export function isHeld(db: Db, hash: string): boolean {
   return db.prepare(`SELECT 1 FROM project_files WHERE hash = ? LIMIT 1`).get(hash) !== undefined;
 }
 
-/** Whether one of the project's pages or task descriptions mentions the file. */
+/** Every text on a task that can mention a stored file, one row each, so no
+ *  reader can remember descriptions and forget comments. */
+export const TASK_TEXTS = `(
+  SELECT id AS task_id, project_id, title, description AS text FROM tasks
+  UNION ALL
+  SELECT t.id, t.project_id, t.title, c.body FROM task_comments c JOIN tasks t ON t.id = c.task_id
+)`;
+
+/** Whether one of the project's pages, tasks or task comments mentions the file. */
 export function isUsed(db: Db, projectId: number, hash: string): boolean {
   const onPage = db
     .prepare(
@@ -170,9 +178,9 @@ export function isUsed(db: Db, projectId: number, hash: string): boolean {
     .get(hash, projectId);
   if (onPage) return true;
   const inTasks = db
-    .prepare(`SELECT description FROM tasks WHERE project_id = ? AND description LIKE '%' || ? || '%'`)
-    .all(projectId, hash) as { description: string }[];
-  return inTasks.some((t) => assetRefs(t.description).some((ref) => ref.hash === hash));
+    .prepare(`SELECT text FROM ${TASK_TEXTS} WHERE project_id = ? AND text LIKE '%' || ? || '%'`)
+    .all(projectId, hash) as { text: string }[];
+  return inTasks.some((t) => assetRefs(t.text).some((ref) => ref.hash === hash));
 }
 
 /** An adder whose account is gone is stored as no one. The id an MCP call acts
@@ -357,9 +365,9 @@ function placePageFiles(db: Db, pageId: number, refs: AssetRef[]): number | null
   return placeMissing(db, projectId, refs, () => documentFolder(db, projectId, doc.id)) > 0 ? projectId : null;
 }
 
-/** After a task description is written. Tasks have no folder of their own. */
-export function placeTaskFiles(db: Db, projectId: number, description: string): void {
-  if (placeMissing(db, projectId, assetRefs(description), () => null) > 0) {
+/** After a task's description or a comment is written. Tasks have no folder of their own. */
+export function placeTaskFiles(db: Db, projectId: number, text: string): void {
+  if (placeMissing(db, projectId, assetRefs(text), () => null) > 0) {
     emitEvent({ type: "file-changed", project_id: projectId });
   }
 }
@@ -557,11 +565,11 @@ function fileUnheld(db: Db): void {
   }
   const tasks = db
     .prepare(
-      `SELECT project_id, description FROM tasks
-       WHERE description LIKE '%/img/%' OR description LIKE '%/file/%' ORDER BY id`,
+      `SELECT project_id, text FROM ${TASK_TEXTS}
+       WHERE text LIKE '%/img/%' OR text LIKE '%/file/%' ORDER BY task_id`,
     )
-    .all() as { project_id: number; description: string }[];
+    .all() as { project_id: number; text: string }[];
   for (const task of tasks) {
-    placeMissing(db, task.project_id, assetRefs(task.description), () => null, { backfill: true });
+    placeMissing(db, task.project_id, assetRefs(task.text), () => null, { backfill: true });
   }
 }

@@ -131,7 +131,7 @@ describe("task tools", () => {
     const { tasks } = await as(alice, () => h.list_tasks({ project: "alpha" }));
     expect(tasks.map((t) => t.title)).toEqual(["Open"]);
     expect(Object.keys(tasks[0]).sort()).toEqual(
-      ["assignee", "blocked_reason", "column", "due_date", "id", "labels", "milestone", "module", "status", "title", "url", "version"].sort(),
+      ["assignee", "blocked_reason", "column", "comment_count", "due_date", "id", "labels", "milestone", "module", "status", "title", "url", "version"].sort(),
     );
     const { tasks: closed } = await as(alice, () => h.list_tasks({ project: "alpha", status: ["done"] }));
     expect(closed.map((t) => t.title)).toEqual(["Closed"]);
@@ -356,6 +356,33 @@ describe("task tools", () => {
       await expect(write(carol, { text: "x", expected_version: 2 })).rejects.toThrow(/edit/i);
       await expect(write(dave, { text: "x", expected_version: 2 })).rejects.toThrow();
       await expect(write(alice, { module: "Nope", text: "x" })).rejects.toThrow(/Valid modules: General/);
+    });
+  });
+
+  describe("comments", () => {
+    it("are added without a version and come back with the task, latest 20 unless asked", async () => {
+      const t = await as(alice, () => h.add_task({ project: "alpha", title: "T" }));
+      const first = await as(alice, () => h.add_task_comment({ task_id: t.id, body: "Note 1" }));
+      expect(first).toEqual({ id: expect.any(Number), task_id: t.id, url: t.url });
+      for (let i = 2; i <= 21; i++) await as(bob, () => h.add_task_comment({ task_id: t.id, body: `Note ${i}` }));
+
+      const read = await as(carol, () => h.get_task({ task_id: t.id }));
+      expect(read).toMatchObject({ version: t.version, comment_count: 21 });
+      expect(read.comments.map((c) => c.body)).toEqual(Array.from({ length: 20 }, (_, i) => `Note ${i + 2}`));
+      expect(read.comments[0]).toEqual({
+        id: expect.any(Number), author: "Bob", ai: true, body: "Note 2", created_at: expect.any(String),
+      });
+      const all = await as(carol, () => h.get_task({ task_id: t.id, all_comments: true }));
+      expect(all.comments).toHaveLength(21);
+      expect(all.comments[0]).toMatchObject({ author: "Alice", body: "Note 1" });
+      expect((await as(carol, () => h.list_tasks({ project: "alpha" }))).tasks[0].comment_count).toBe(21);
+    });
+
+    it("need edit access to the task's project", async () => {
+      const t = await as(alice, () => h.add_task({ project: "alpha", title: "T" }));
+      await expect(as(carol, () => h.add_task_comment({ task_id: t.id, body: "x" }))).rejects.toThrow(/edit/i);
+      await expect(as(dave, () => h.add_task_comment({ task_id: t.id, body: "x" }))).rejects.toThrow();
+      await expect(as(alice, () => h.add_task_comment({ task_id: 999, body: "x" }))).rejects.toThrow(/T999 not found/);
     });
   });
 });

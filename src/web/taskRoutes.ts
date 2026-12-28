@@ -12,6 +12,7 @@ import {
   type TaskProject,
   type TaskStore,
 } from "../store/tasks.js";
+import type { TaskComment } from "../store/taskComments.js";
 import { BoardInstructionsStaleError } from "../store/taskModules.js";
 
 export interface TaskRouteOptions {
@@ -67,6 +68,7 @@ const MilestonePatch = z.object({
 
 const ModuleBody = z.object({ name: z.string() });
 const InstructionsBody = z.object({ text: z.string(), expected_version: z.number().int().nonnegative() });
+const CommentBody = z.object({ body: z.string() });
 const ColumnBody = z.object({ name: z.string(), status: z.enum(TASK_STATUSES) });
 
 const BoardItemPatch = z
@@ -124,6 +126,28 @@ export function attachTaskRoutes(app: Express, opts: TaskRouteOptions): void {
     const milestone = tasks.milestones.get(id);
     if (!milestone) throw new BoardItemNotFoundError("milestone", id);
     return tasks.getProject(milestone.project_id)?.name ?? "";
+  };
+
+  const requireComment = (id: number): TaskComment => {
+    const comment = tasks.comments.get(id);
+    if (!comment) throw new BoardItemNotFoundError("comment", id);
+    return comment;
+  };
+
+  /** Written by this person, or by an agent acting for them. With no sign-in
+   *  there is only one person. */
+  const isAuthor = (req: Request, comment: TaskComment): boolean =>
+    !req.user || comment.author?.id === req.user.id;
+
+  /** Only its author can reword a comment; an admin can also delete it. */
+  const commentView = async (req: Request, project: string, comment: TaskComment) => {
+    const editor = canEdit(req, project);
+    return {
+      ...comment,
+      html: await renderMarkdown(comment.body),
+      can_edit: editor && isAuthor(req, comment),
+      can_delete: editor && (isAuthor(req, comment) || req.user?.is_admin === true),
+    };
   };
 
   const fail = (e: unknown, res: Response, next: NextFunction): void => {
@@ -322,6 +346,58 @@ export function attachTaskRoutes(app: Express, opts: TaskRouteOptions): void {
       const html = await renderMarkdown(tasks.get(id)?.description ?? "");
       // Same header as sendPageHtml in app.ts: a proxy must not rewrite the body.
       res.set("Cache-Control", "no-transform").type("text/html").send(html);
+    } catch (e) {
+      fail(e, res, next);
+    }
+  });
+
+  app.get("/api/tasks/:id/comments", async (req, res, next) => {
+    try {
+      const id = parseId(req.params.id);
+      const project = projectOfTask(id);
+      gate(req, project, "view");
+      const comments = await Promise.all(tasks.comments.list(id).map((c) => commentView(req, project, c)));
+      // no-transform for the same reason as the rendered description above.
+      res.set("Cache-Control", "no-transform").json({ comments });
+    } catch (e) {
+      fail(e, res, next);
+    }
+  });
+
+  app.post("/api/tasks/:id/comments", async (req, res, next) => {
+    try {
+      const id = parseId(req.params.id);
+      const project = projectOfTask(id);
+      gate(req, project, "edit");
+      const comment = tasks.comments.add(id, CommentBody.parse(req.body).body);
+      res.status(201).json(await commentView(req, project, comment));
+    } catch (e) {
+      fail(e, res, next);
+    }
+  });
+
+  app.patch("/api/task-comments/:id", async (req, res, next) => {
+    try {
+      const comment = requireComment(parseId(req.params.id));
+      const project = projectOfTask(comment.task_id);
+      gate(req, project, "edit");
+      if (!isAuthor(req, comment)) throw new ForbiddenError("only its author can edit a comment");
+      const saved = tasks.comments.edit(comment.id, CommentBody.parse(req.body).body);
+      res.json(await commentView(req, project, saved));
+    } catch (e) {
+      fail(e, res, next);
+    }
+  });
+
+  app.delete("/api/task-comments/:id", (req, res, next) => {
+    try {
+      const comment = requireComment(parseId(req.params.id));
+      gate(req, projectOfTask(comment.task_id), "edit");
+      if (!isAuthor(req, comment) && !req.user?.is_admin) {
+        throw new ForbiddenError("only its author or an admin can delete a comment");
+      }
+      tasks.comments.remove(comment.id);
+      res.json({ deleted: true });
     } catch (e) {
       fail(e, res, next);
     }

@@ -46,6 +46,7 @@ import {
 import { BoardMenu, NameForm } from "./BoardControls";
 import { TaskStatusIcon } from "./TaskStatusIcon";
 import { TaskQuickAdd } from "./TaskQuickAdd";
+import { CommentCount } from "./CommentCount";
 import { ProjectViewIcon } from "./ProjectViewIcon";
 
 interface Props {
@@ -470,7 +471,7 @@ function CardBody({ task, onOpen }: { task: TaskRow; onOpen?: () => void }): JSX
           {task.milestone && <span className="task-card-milestone">◆ {task.milestone}</span>}
         </div>
       )}
-      {(task.assignee || task.due_date) && (
+      {(task.assignee || task.due_date || task.comment_count > 0) && (
         <div className="task-card-meta">
           {task.assignee && (
             <span className="task-card-assignee" title={task.assignee.display_name}>
@@ -480,6 +481,7 @@ function CardBody({ task, onOpen }: { task: TaskRow; onOpen?: () => void }): JSX
               <span className="task-card-assignee-name">{task.assignee.display_name}</span>
             </span>
           )}
+          <CommentCount count={task.comment_count} />
           {task.due_date && (
             <time
               dateTime={task.due_date}

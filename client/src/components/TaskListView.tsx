@@ -3,6 +3,7 @@ import { useListProjectModulesQuery, useListProjectTasksQuery } from "../store/a
 import { isOverdue, todayLocal } from "../lib/calendarGrid";
 import { LOCKED_COLUMN_TITLES, addTarget, filterTasks, sortTasks, tasksInModule, type TaskFilter, type TaskSortKey } from "../lib/taskBoard";
 import { TaskStatusIcon } from "./TaskStatusIcon";
+import { CommentCount } from "./CommentCount";
 import { ProjectViewIcon } from "./ProjectViewIcon";
 import { TaskQuickAdd } from "./TaskQuickAdd";
 
@@ -105,6 +106,7 @@ export function TaskListView({ projectId, moduleId, filter, onOpenTask }: Props)
                     <button type="button" className="task-list-title" onClick={() => onOpenTask(t.id)}>
                       {t.title}
                     </button>
+                    <CommentCount count={t.comment_count} />
                     {t.blocked_reason && (
                       <span className="task-card-blocked" title={t.blocked_reason}>
                         Blocked
