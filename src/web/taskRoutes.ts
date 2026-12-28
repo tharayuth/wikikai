@@ -12,6 +12,7 @@ import {
   type TaskProject,
   type TaskStore,
 } from "../store/tasks.js";
+import { BoardInstructionsStaleError } from "../store/taskModules.js";
 
 export interface TaskRouteOptions {
   tasks: TaskStore;
@@ -65,6 +66,7 @@ const MilestonePatch = z.object({
 });
 
 const ModuleBody = z.object({ name: z.string() });
+const InstructionsBody = z.object({ text: z.string(), expected_version: z.number().int().nonnegative() });
 const ColumnBody = z.object({ name: z.string(), status: z.enum(TASK_STATUSES) });
 
 const BoardItemPatch = z
@@ -125,7 +127,7 @@ export function attachTaskRoutes(app: Express, opts: TaskRouteOptions): void {
   };
 
   const fail = (e: unknown, res: Response, next: NextFunction): void => {
-    if (e instanceof TaskStaleError) {
+    if (e instanceof TaskStaleError || e instanceof BoardInstructionsStaleError) {
       res.status(409).json({ error: e.message, current_version: e.currentVersion });
     } else if (e instanceof TaskConflictError) {
       res.status(409).json({ error: e.message });
@@ -203,6 +205,16 @@ export function attachTaskRoutes(app: Express, opts: TaskRouteOptions): void {
       const id = parseId(req.params.id);
       gate(req, projectOfModule(id), "edit");
       res.json(tasks.modules.updateModule(id, BoardItemPatch.parse(req.body)));
+    } catch (e) {
+      fail(e, res, next);
+    }
+  });
+
+  app.put("/api/modules/:id/instructions", (req, res, next) => {
+    try {
+      const id = parseId(req.params.id);
+      gate(req, projectOfModule(id), "edit");
+      res.json(tasks.modules.setInstructions(id, InstructionsBody.parse(req.body)));
     } catch (e) {
       fail(e, res, next);
     }

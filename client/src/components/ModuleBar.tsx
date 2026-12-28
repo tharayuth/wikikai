@@ -74,7 +74,9 @@ export function ModuleBar({ projectId, modules, tasks, canEdit, selectedId, allo
         ? `Still has ${module.task_count} task${module.task_count === 1 ? "" : "s"}, archived included`
         : modules.length === 1
           ? "A project needs at least one module"
-          : undefined;
+          : module.is_general
+            ? "Its instructions apply to every board"
+            : undefined;
     return [
       { label: "Rename", onSelect: () => setRenaming(true) },
       {
@@ -99,7 +101,8 @@ export function ModuleBar({ projectId, modules, tasks, canEdit, selectedId, allo
         disabled: deleteBlock !== undefined,
         note: deleteBlock,
         onSelect: () => {
-          if (!window.confirm(`Delete module "${module.name}"?`)) return;
+          const lost = module.instructions ? " Its instructions are deleted with it." : "";
+          if (!window.confirm(`Delete module "${module.name}"?${lost}`)) return;
           deleteModule({ id: module.id, projectId })
             .unwrap()
             .then(() => onSelect(null))

@@ -30,6 +30,7 @@ import {
   GetBlockSchema,
   GetExampleSchema,
   GetImageSchema,
+  EditBoardInstructionsSchema,
   GetKnowledgeSchema,
   GetOutlineSchema,
   GetPromptLogSchema,
@@ -489,7 +490,7 @@ export function createMcpServer(
     {
       title: "Create task",
       description:
-        "Create a board task: tracked work with status and assignee. For a checkbox inside a page, use toggle_task. Returns the full task with `version` and `url`.",
+        "Create a board task: tracked work with status and assignee. For a checkbox inside a page, use toggle_task. Read the board's `instructions` with list_tasks first. Returns the full task with `version` and `url`.",
       inputSchema: shapeOf(AddTaskSchema),
     },
     async (input) => jsonContent(await handlers.add_task(input)),
@@ -500,7 +501,7 @@ export function createMcpServer(
     {
       title: "List tasks",
       description:
-        "Board tasks in order, as compact rows (no description or links). To pick up work, pass `next: true`, then claim it with edit_task: its `version`, status `doing`, assignee `me`, your `session_id`. STALE means another session took it; list again.",
+        "Board tasks in order, as compact rows (no description or links). `instructions` are the project's standing rules for its boards, General's for all of them: follow them in any board work. To pick up work, pass `next: true`, then claim it with edit_task: its `version`, status `doing`, assignee `me`, your `session_id`. STALE means another session took it; list again.",
       inputSchema: shapeOf(ListTasksSchema),
     },
     async (input) => jsonContent(await handlers.list_tasks(input)),
@@ -510,7 +511,7 @@ export function createMcpServer(
     "get_task",
     {
       title: "Read task",
-      description: "One board task in full, with its description and links.",
+      description: "One board task in full, with its description and links, and the `instructions` of its board.",
       inputSchema: shapeOf(GetTaskSchema),
     },
     async (input) => jsonContent(await handlers.get_task(input)),
@@ -525,6 +526,17 @@ export function createMcpServer(
       inputSchema: shapeOf(EditTaskSchema),
     },
     async (input) => jsonContent(await handlers.edit_task(input)),
+  );
+
+  server.registerTool(
+    "edit_board_instructions",
+    {
+      title: "Edit board instructions",
+      description:
+        "Write one board's standing instructions, which people and every agent session read before working on it. General's apply to every board. Only when the user asks. Returns the new `version`.",
+      inputSchema: shapeOf(EditBoardInstructionsSchema),
+    },
+    async (input) => jsonContent(await handlers.edit_board_instructions(input)),
   );
 
   // ─── Project notes ───

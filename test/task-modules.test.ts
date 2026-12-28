@@ -3,6 +3,7 @@ import { openDb } from "../src/store/db.js";
 import { ActivityLogStore } from "../src/store/activityLog.js";
 import { KnowledgeStore } from "../src/store/knowledge.js";
 import { onEvent, type WikikaiEvent } from "../src/lib/events.js";
+import { BoardInstructionsStaleError } from "../src/store/taskModules.js";
 import { BoardItemNotFoundError, TaskConflictError, TaskStore } from "../src/store/tasks.js";
 
 function setup() {
@@ -98,10 +99,69 @@ describe("TaskModuleStore", () => {
       expect(() => modules.deleteModule(general.id)).toThrow(/last module/);
     });
 
+    it("never deletes General, whatever it is called and wherever it stands", () => {
+      const { modules, alpha } = setup();
+      const [general] = modules.list(alpha.id);
+      modules.addModule(alpha.id, "B");
+      modules.updateModule(general.id, { name: "Everything", move: "right" });
+      expect(modules.list(alpha.id).map((m) => [m.name, m.is_general])).toEqual([["B", false], ["Everything", true]]);
+      expect(() => modules.deleteModule(general.id)).toThrow(/every board/);
+    });
+
     it("throws a not-found error for an unknown module id", () => {
       const { modules } = setup();
       expect(() => modules.updateModule(999, { name: "x" })).toThrow(BoardItemNotFoundError);
       expect(() => modules.deleteModule(999)).toThrow(BoardItemNotFoundError);
+    });
+  });
+
+  describe("instructions", () => {
+    it("starts empty, keeps the lines and counts versions", () => {
+      const { modules, alpha } = setup();
+      const [general] = modules.list(alpha.id);
+      expect(general).toMatchObject({ instructions: "", instructions_version: 0 });
+      modules.setInstructions(general.id, { text: "\n one\r\n\r\n  two \n", expected_version: 0 });
+      expect(modules.list(alpha.id)[0]).toMatchObject({ instructions: "one\n\n  two", instructions_version: 1 });
+    });
+
+    it("refuses a write based on an older text, and one too long", () => {
+      const { modules, alpha } = setup();
+      const [general] = modules.list(alpha.id);
+      modules.setInstructions(general.id, { text: "first", expected_version: 0 });
+      expect(() => modules.setInstructions(general.id, { text: "second", expected_version: 0 })).toThrow(BoardInstructionsStaleError);
+      expect(() => modules.setInstructions(general.id, { text: "second" })).toThrow(/already has instructions/);
+      expect(() => modules.setInstructions(general.id, { text: "x".repeat(20_001), expected_version: 1 })).toThrow(/20,?000/);
+      expect(modules.list(alpha.id)[0].instructions).toBe("first");
+      modules.setInstructions(general.id, { text: "", expected_version: 1 });
+      expect(modules.setInstructions(general.id, { text: "after a clear" }).instructions_version).toBe(3);
+    });
+
+    it("gives a board General's text and its own, and everything when no board is named", () => {
+      const { modules, alpha } = setup();
+      const [general] = modules.list(alpha.id);
+      const a = modules.addModule(alpha.id, "A");
+      const b = modules.addModule(alpha.id, "B");
+      const empty = modules.addModule(alpha.id, "Empty");
+      for (const m of [b, a, general]) modules.setInstructions(m.id, { text: `for ${m.name}` });
+      modules.updateModule(general.id, { move: "right" });
+      const seen = (moduleId?: number) => modules.instructionsFor(alpha.id, moduleId).map((i) => i.text);
+      expect(seen(a.id)).toEqual(["for General", "for A"]);
+      expect(seen(general.id)).toEqual(["for General"]);
+      expect(seen(empty.id)).toEqual(["for General"]);
+      expect(seen()).toEqual(["for General", "for A", "for B"]);
+    });
+
+    it("logs and announces a change, but not a save that changes nothing", () => {
+      const { modules, log, alpha } = setup();
+      const [general] = modules.list(alpha.id);
+      const events: WikikaiEvent[] = [];
+      const off = onEvent((e) => void (e.type === "board-changed" && events.push(e)));
+      modules.setInstructions(general.id, { text: "rules" });
+      modules.setInstructions(general.id, { text: "rules\n", expected_version: 0 });
+      off();
+      expect(events).toEqual([{ type: "board-changed", project_id: alpha.id }]);
+      expect(log.list().total).toBe(1);
+      expect(modules.list(alpha.id)[0].instructions_version).toBe(1);
     });
   });
 

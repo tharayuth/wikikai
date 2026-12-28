@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { BoardInstructions } from "./BoardInstructions";
 import { CalendarView } from "./CalendarView";
 import { FilesView } from "./FilesView";
 import { GanttView } from "./GanttView";
@@ -73,6 +74,15 @@ export function ProjectView({ location }: { location: CalendarLocation }): JSX.E
           )}
           {filters}
         </div>
+      )}
+      {(view === "board" || view === "list") && modules.length > 0 && (
+        <BoardInstructions
+          key={projectId}
+          projectId={projectId}
+          modules={modules}
+          selectedId={selectedId}
+          canEdit={modulesQuery.data?.can_edit ?? false}
+        />
       )}
       {view === "calendar" && (
         <CalendarView projectId={projectId} month={month} moduleId={selectedId} onOpenTask={openTask} />

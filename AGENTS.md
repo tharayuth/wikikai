@@ -80,7 +80,7 @@ src/
   store/filePlacement.ts how files get there by themselves: page and task saves, moves, the repair on open
   store/orphanGc.ts    deletes stored bytes that no page, task or project holds
   store/schema.sql     SQLite schema (knowledge, pages, pages_fts)
-  mcp/server.ts        registers 47 tools on McpServer (input schemas come from handlers.ts)
+  mcp/server.ts        registers 48 tools on McpServer (input schemas come from handlers.ts)
   mcp/handlers.ts      Zod schemas + tool impls — single source of truth for tool shapes
   mcp/examples.ts      get_example helper (outline + slice)
   examples/*.md        markdown reference content (copied to dist/ by build:assets)

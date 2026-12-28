@@ -30,6 +30,7 @@ import {
   type TaskRow,
   type TaskStatus,
 } from "../store/tasks.js";
+import type { BoardInstructions } from "../store/taskModules.js";
 import { NOTE_STATES, NoteStore, type Note } from "../store/notes.js";
 import { FILE_TYPES, ProjectFileStore, type FileType, type ProjectFile } from "../store/projectFiles.js";
 import { getCallContext } from "../lib/callContext.js";
@@ -840,6 +841,18 @@ export const ListTasksSchema = z
     { message: "next cannot be combined with other filters" },
   );
 
+export const EditBoardInstructionsSchema = z.object({
+  project: z.string(),
+  module: z.string().optional().describe("Default General."),
+  text: z.string().describe("Plain text. Replaces all of it; empty clears."),
+  expected_version: z
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .describe("`version` from list_tasks. Needed once the board has instructions."),
+});
+
 export const GetTaskSchema = z.object({
   task_id: z.number().int().positive(),
 });
@@ -1022,6 +1035,11 @@ interface PlacedFile {
 
 export type TaskResult = Task & { url: string };
 
+/** The instructions of the boards a reply is about. Left out when there are none. */
+interface Governed {
+  instructions?: BoardInstructions[];
+}
+
 export interface TaskListEntry {
   id: number;
   title: string;
@@ -1088,6 +1106,7 @@ export type ToolInputs = {
   edit_project: z.infer<typeof EditProjectSchema>;
   add_task: z.infer<typeof AddTaskSchema>;
   list_tasks: z.infer<typeof ListTasksSchema>;
+  edit_board_instructions: z.infer<typeof EditBoardInstructionsSchema>;
   get_task: z.infer<typeof GetTaskSchema>;
   edit_task: z.infer<typeof EditTaskSchema>;
   add_note: z.infer<typeof AddNoteSchema>;
@@ -1576,8 +1595,11 @@ export interface ToolHandlers {
   list_projects(input: ToolInputs["list_projects"]): Promise<{ projects: ProjectListEntry[] }>;
   edit_project(input: ToolInputs["edit_project"]): Promise<{ id: number; name: string; icon: string | null }>;
   add_task(input: ToolInputs["add_task"]): Promise<TaskResult>;
-  list_tasks(input: ToolInputs["list_tasks"]): Promise<{ tasks: TaskListEntry[] }>;
-  get_task(input: ToolInputs["get_task"]): Promise<TaskResult>;
+  list_tasks(input: ToolInputs["list_tasks"]): Promise<{ tasks: TaskListEntry[] } & Governed>;
+  edit_board_instructions(
+    input: ToolInputs["edit_board_instructions"],
+  ): Promise<{ project: string; module: string; version: number; url: string }>;
+  get_task(input: ToolInputs["get_task"]): Promise<TaskResult & Governed>;
   edit_task(input: ToolInputs["edit_task"]): Promise<TaskResult>;
   add_note(input: ToolInputs["add_note"]): Promise<NoteResult>;
   list_notes(input: ToolInputs["list_notes"]): Promise<{ notes: NoteListEntry[]; total: number }>;
@@ -1760,6 +1782,10 @@ export function buildToolHandlers(
     ...task,
     url: taskUrl(ctx, task.project_id, task.id),
   });
+  const governing = (projectId: number, moduleId?: number): Governed => {
+    const instructions = tasks.modules.instructionsFor(projectId, moduleId);
+    return instructions.length > 0 ? { instructions } : {};
+  };
   const compactTask = (row: TaskRow): TaskListEntry => ({
     id: row.id,
     title: row.title,
@@ -3281,7 +3307,7 @@ export function buildToolHandlers(
       const moduleId = parsed.module === undefined ? undefined : tasks.modules.resolveModule(project.id, parsed.module).id;
       if (parsed.next) {
         const next = tasks.next(project.id, callerId(), moduleId);
-        return { tasks: next ? [compactTask(next)] : [] };
+        return { ...governing(project.id, next?.module_id ?? moduleId), tasks: next ? [compactTask(next)] : [] };
       }
       const rows = tasks.list(project.id, {
         statuses: parsed.status ?? DEFAULT_LIST_STATUSES,
@@ -3292,7 +3318,24 @@ export function buildToolHandlers(
         limit: parsed.limit ?? DEFAULT_LIST_LIMIT,
         moduleId,
       });
-      return { tasks: rows.map(compactTask) };
+      return { ...governing(project.id, moduleId), tasks: rows.map(compactTask) };
+    },
+
+    async edit_board_instructions(input) {
+      const parsed = EditBoardInstructionsSchema.parse(input);
+      gateEditByProject(parsed.project);
+      const project = tasks.ensureProject(parsed.project);
+      const { id } =
+        parsed.module === undefined
+          ? tasks.modules.generalModule(project.id)
+          : tasks.modules.resolveModule(project.id, parsed.module);
+      const saved = tasks.modules.setInstructions(id, parsed);
+      return {
+        project: project.name,
+        module: saved.name,
+        version: saved.instructions_version,
+        url: `${ctx.publicBaseUrl.replace(/\/$/, "")}/?calendar=${project.id}&view=board&module=${id}`,
+      };
     },
 
     async get_task(input) {
@@ -3300,7 +3343,7 @@ export function buildToolHandlers(
       const task = tasks.get(parsed.task_id);
       if (!task) throw new Error(`task T${parsed.task_id} not found`);
       gateReadByProject(task.project);
-      return withTaskUrl(task);
+      return { ...governing(task.project_id, task.module_id), ...withTaskUrl(task) };
     },
 
     async edit_task(input) {

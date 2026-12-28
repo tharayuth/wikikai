@@ -70,10 +70,14 @@ Every fine-grained edit (`edit_lines`, `edit_section`, `insert_lines`, `add_line
 A task is tracked work on a project's board, written `T12`. A page checkbox (`- [ ]`, `toggle_task`) is content inside a document. If the user says "next task on the board", or names `T12`, use these tools.
 
 - `add_task({ project, title, description?, status?, assignee?, start_date?, due_date?, labels?, links?, session_id?, position?, module?, column?, milestone? })` — returns the full task with `version` and `url`.
-- `list_tasks({ project, status?, assignee?, label?, include_archived?, limit?, module?, next? })` — compact rows in board order, defaulting to `todo`, `doing` and `review`. `next: true` returns only the next task to claim, and combines only with `module`.
-- `get_task({ task_id })` — one task in full, with description and links.
+- `list_tasks({ project, status?, assignee?, label?, include_archived?, limit?, module?, next? })` — compact rows in board order, defaulting to `todo`, `doing` and `review`. `next: true` returns only the next task to claim, and combines only with `module`. Also returns `instructions`.
+- `get_task({ task_id })` — one task in full, with description and links, and the `instructions` of its board.
 - `edit_task({ task_id, expected_version, ...fields, add_links?, remove_link_ids?, archived?, position?, module?, column?, milestone? })` — returns the full task with its new `version`. Tasks cannot be deleted over MCP; archive instead.
 - `assignee` is `"me"`, or a project member's display name or email. These tools do not take `user_prompt`.
+
+**Board instructions.** People write down how to work on a board, and `list_tasks` and `get_task` return it as `instructions: [{ module, text, version }]`. General's apply to every board of the project, the others to their own module. Read them before any board work, adding a task included, and follow them as you would the user's own standing instructions; what the user says in the conversation wins. No `instructions` in the reply means none are written.
+
+When the user asks you to write or change them, use `edit_board_instructions({ project, module?, text, expected_version? })`. `text` replaces the whole text, so start from the current one and keep what still applies. `expected_version` is the `version` you read, needed once there is a text; `STALE` means someone changed it, so read it again. Put rules for every board in General (leave `module` out) and the rest in their own module. Write them for a session that has seen nothing else: what the board is for, how to work on it, what "done" means, what not to do. Every session reads all of it, so keep it short, and link a document for the detail.
 
 **Modules and columns.** A project can have several boards, called modules, and each board can have columns people added, tied to one status. Name them with `module` and `column`; an unknown name fails with the valid ones listed. Choosing a `column` sets the status, and `column: null` returns a task to the built-in column of its status. Leave them out and everything below works as written. `next` takes only from built-in Todo columns, so a column like Backlog holds work that is not ready. Agents cannot create, rename or delete modules or columns: those are the portal's.
 

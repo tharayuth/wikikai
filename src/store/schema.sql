@@ -321,6 +321,8 @@ CREATE TABLE IF NOT EXISTS task_modules (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_task_modules_name
   ON task_modules(project_id, name COLLATE NOCASE);
+-- NOTE: `task_modules.instructions` and `instructions_version` are added by the
+-- in-place migration in db.ts.
 
 -- Columns people add to a board. The four built-in columns have no row: a task
 -- with no `column_id` sits in the locked column of its status, so nothing stored

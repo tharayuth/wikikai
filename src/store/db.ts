@@ -73,6 +73,12 @@ export function openDb(dbPath: string): Db {
   if (!hasColumn(db, "tasks", "milestone_id")) {
     db.exec(`ALTER TABLE tasks ADD COLUMN milestone_id INTEGER REFERENCES milestones(id) ON DELETE SET NULL`);
   }
+  if (!hasColumn(db, "task_modules", "instructions")) {
+    db.exec(`ALTER TABLE task_modules ADD COLUMN instructions TEXT NOT NULL DEFAULT ''`);
+  }
+  if (!hasColumn(db, "task_modules", "instructions_version")) {
+    db.exec(`ALTER TABLE task_modules ADD COLUMN instructions_version INTEGER NOT NULL DEFAULT 0`);
+  }
   backfillTaskPlacement(db);
   if (!hasColumn(db, "pages", "archived_at")) {
     // Soft-archive flag for pages. NULL = active; ISO timestamp = archived.

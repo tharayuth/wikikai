@@ -6199,6 +6199,50 @@ button.ki-id-badge::after {
 .project-toolbar .module-bar-tabs { gap: 4px; }
 .project-toolbar .module-bar-tabs button { padding: 2px 9px; }
 .project-view .task-filters select { max-width: 160px; }
+
+/* How to work on this board: one line per module until it is opened. */
+.board-instructions {
+  flex: none; margin: 8px 12px 0;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); box-shadow: var(--shadow);
+  font-size: 13px;
+}
+.board-instructions > * + * { border-top: 1px solid var(--border); }
+.board-instructions-line {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 32px; padding: 4px 10px;
+  border: 0; border-radius: 8px; background: none; color: var(--text);
+  font: inherit; text-align: left; cursor: pointer;
+}
+.board-instructions-line:hover { background: var(--surface-2); }
+.board-instructions-line.empty { color: var(--text-3); }
+.board-instructions-line > svg { flex: none; color: var(--text-3); }
+.board-instructions-line:hover > svg { color: var(--accent-strong); }
+.board-instructions-name {
+  flex: none; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12px; font-weight: 600; color: var(--text-2);
+}
+.board-instructions-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-instructions-more { flex: none; font-size: 11.5px; color: var(--text-3); }
+.board-instructions-full {
+  max-height: 45vh; overflow: auto; padding: 2px 10px 10px;
+  white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55;
+}
+.board-instructions-editor { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; }
+.board-instructions-editor textarea {
+  width: 100%; box-sizing: border-box; resize: vertical;
+  field-sizing: content; min-height: 72px; max-height: 45vh;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong); border-radius: 6px;
+  background: var(--surface); color: var(--text);
+  font: inherit; line-height: 1.55;
+}
+.board-instructions-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; color: var(--text-3); font-size: 12px; }
+.board-instructions-conflict {
+  display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap;
+  padding: 6px 10px; border: 1px solid var(--amber); border-radius: 6px; background: var(--amber-light);
+}
+.board-instructions-conflict span { flex: 1 1 200px; }
 .task-board {
   flex: 1;
   min-height: 0;
@@ -7237,4 +7281,6 @@ input[type="date"]:not(:disabled)::-webkit-calendar-picker-indicator { cursor: p
   .topbar-project .topbar-user-name { max-width: 32px; }
   .topbar-project .topbar-search { flex-basis: 100px; }
   .project-toolbar { padding: 4px 8px 0; gap: 4px 10px; }
+  .board-instructions { margin: 6px 8px 0; }
+  .board-instructions-name { max-width: 90px; }
 }

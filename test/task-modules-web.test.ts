@@ -132,6 +132,7 @@ describe("module and column routes", () => {
       api().post(`/api/projects/${alpha}/modules`).send({ name: "B" }),
       api().patch(`/api/modules/${module}`).send({ name: "B" }),
       api().delete(`/api/modules/${module}`),
+      api().put(`/api/modules/${module}/instructions`).send({ text: "x", expected_version: 0 }),
       api().post(`/api/modules/${module}/columns`).send({ name: "B", status: "todo" }),
       api().patch(`/api/columns/${column.id}`).send({ name: "B" }),
       api().delete(`/api/columns/${column.id}`),
@@ -164,6 +165,20 @@ describe("module and column routes", () => {
     expect((await patch({ name: "C" })).body.name).toBe("C");
     expect((await patch({ move: "left" })).status).toBe(200);
     expect(tasks.modules.list(alpha).map((m) => m.name)).toEqual(["C", "General"]);
+  });
+
+  it("stores a board's instructions, and refuses a stale write with the current version", async () => {
+    const put = (body: object, cookie = alice) =>
+      api().put(`/api/modules/${general()}/instructions`).set("Cookie", cookie).send(body);
+    const saved = await put({ text: "Answer in Thai", expected_version: 0 });
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({ instructions: "Answer in Thai", instructions_version: 1, is_general: true });
+    const stale = await put({ text: "Mine", expected_version: 0 });
+    expect(stale.status).toBe(409);
+    expect(stale.body.current_version).toBe(1);
+    expect((await put({ text: "Mine" })).status).toBe(400);
+    expect((await put({ text: "Mine", expected_version: 1 }, dave)).status).toBe(403);
+    expect((await api().get(`/api/projects/${alpha}/modules`).set("Cookie", carol)).body.modules[0].instructions).toBe("Answer in Thai");
   });
 
   it("answers 409 when deleting a module with tasks or the last one", async () => {

@@ -318,4 +318,44 @@ describe("task tools", () => {
       expect(t.url).toBe(`http://test/?calendar=${t.project_id}&view=board&task=${t.id}`);
     });
   });
+
+  describe("board instructions", () => {
+    const write = (user: User, input: Partial<Parameters<ToolHandlers["edit_board_instructions"]>[0]> & { text: string }) =>
+      as(user, () => h.edit_board_instructions({ project: "alpha", ...input }));
+
+    it("come with the tasks they govern, and are left out when there are none", async () => {
+      const t = await as(alice, () => h.add_task({ project: "alpha", title: "T" }));
+      expect(await as(alice, () => h.list_tasks({ project: "alpha" }))).not.toHaveProperty("instructions");
+      expect(await as(alice, () => h.get_task({ task_id: t.id }))).not.toHaveProperty("instructions");
+
+      modules.addModule(alphaId, "Backend");
+      modules.addModule(alphaId, "Design");
+      await write(alice, { text: "Answer in Thai" });
+      await write(alice, { module: "backend", text: "Run the tests" });
+      await write(alice, { module: "Design", text: "Use the tokens" });
+      const general = { module: "General", text: "Answer in Thai", version: 1 };
+      const backend = { module: "Backend", text: "Run the tests", version: 1 };
+      const job = await as(alice, () => h.add_task({ project: "alpha", title: "Job", module: "Backend" }));
+
+      const list = (input: object) => as(carol, () => h.list_tasks({ project: "alpha", ...input }));
+      expect((await list({ module: "Backend" })).instructions).toEqual([general, backend]);
+      expect((await list({})).instructions).toHaveLength(3);
+      expect((await as(carol, () => h.get_task({ task_id: job.id }))).instructions).toEqual([general, backend]);
+      // Only what governs the task that was handed out.
+      expect((await list({ next: true })).instructions).toEqual([general]);
+    });
+
+    it("are written by editors only, and never over a text the writer has not read", async () => {
+      expect(await write(alice, { text: "One" })).toEqual({
+        project: "alpha", module: "General", version: 1,
+        url: `http://test/?calendar=${alphaId}&view=board&module=${modules.list(alphaId)[0].id}`,
+      });
+      await expect(write(bob, { text: "Two" })).rejects.toThrow(/already has instructions.*list_tasks/);
+      await expect(write(bob, { text: "Two", expected_version: 0 })).rejects.toThrow(/STALE/);
+      expect((await write(bob, { text: "One\nTwo", expected_version: 1 })).version).toBe(2);
+      await expect(write(carol, { text: "x", expected_version: 2 })).rejects.toThrow(/edit/i);
+      await expect(write(dave, { text: "x", expected_version: 2 })).rejects.toThrow();
+      await expect(write(alice, { module: "Nope", text: "x" })).rejects.toThrow(/Valid modules: General/);
+    });
+  });
 });

@@ -10,6 +10,10 @@ import { emitEvent } from "../lib/events.js";
  * - Each module has four locked columns with no row of their own, so nothing
  *   stored can rename or delete one. A custom column is a place within one
  *   status, which keeps the four statuses meaning the same thing to an agent.
+ * - A module carries instructions for whoever works on it, people and agents.
+ *   Those of General, the project's oldest module, apply to every board, so
+ *   General can be renamed and moved but not deleted.
+ *   See docs/superpowers/specs/2026-12-28-board-instructions-design.md.
  */
 
 export const TASK_STATUSES = ["todo", "doing", "review", "done"] as const;
@@ -24,6 +28,7 @@ export const LOCKED_COLUMN_NAMES: Record<TaskStatus, string> = {
 };
 
 const NAME_MAX = 50;
+const INSTRUCTIONS_MAX = 20_000;
 const STATUS_ORDER = `CASE status WHEN 'todo' THEN 1 WHEN 'doing' THEN 2 WHEN 'review' THEN 3 ELSE 4 END`;
 
 export interface TaskColumn {
@@ -40,6 +45,19 @@ export interface TaskModuleRow {
   project_id: number;
   name: string;
   position: number;
+  /** Plain text. Empty when nobody has written any. */
+  instructions: string;
+  /** Counts writes of `instructions` alone. */
+  instructions_version: number;
+  /** Its instructions apply to every board of the project. */
+  is_general: boolean;
+}
+
+/** One board's instructions, as an agent receives them. */
+export interface BoardInstructions {
+  module: string;
+  text: string;
+  version: number;
 }
 
 export interface TaskModule extends TaskModuleRow {
@@ -52,6 +70,21 @@ export class TaskConflictError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "TaskConflictError";
+  }
+}
+
+export class BoardInstructionsStaleError extends TaskConflictError {
+  constructor(
+    module: string,
+    expected: number | undefined,
+    public readonly currentVersion: number,
+  ) {
+    super(
+      expected === undefined
+        ? `'${module}' already has instructions (v${currentVersion}). Read them with list_tasks, then pass their version`
+        : `STALE: the instructions of '${module}' changed: expected v${expected}, current v${currentVersion}`,
+    );
+    this.name = "BoardInstructionsStaleError";
   }
 }
 
@@ -68,6 +101,15 @@ function cleanName(value: string): string {
   if (name.length > NAME_MAX) throw new Error(`name must be ≤ ${NAME_MAX} chars`);
   return name;
 }
+
+const SELECT_MODULE = `
+  SELECT m.id, m.project_id, m.name, m.position, m.instructions, m.instructions_version,
+         m.id = (SELECT MIN(id) FROM task_modules WHERE project_id = m.project_id) AS is_general`;
+
+type ModuleDbRow<T> = Omit<T, "is_general"> & { is_general: number };
+
+const toModule = <T extends TaskModuleRow>(row: ModuleDbRow<T>): T =>
+  ({ ...row, is_general: row.is_general === 1 }) as unknown as T;
 
 const sameName = (a: string, b: string): boolean => a.toLocaleLowerCase() === b.toLocaleLowerCase();
 
@@ -96,12 +138,12 @@ export class TaskModuleStore {
     this.firstModule(projectId);
     const modules = this.db
       .prepare(
-        `SELECT m.id, m.project_id, m.name, m.position,
+        `${SELECT_MODULE},
                 (SELECT COUNT(*) FROM tasks t WHERE t.module_id = m.id) AS task_count
          FROM task_modules m WHERE m.project_id = ?
          ORDER BY m.position, m.id`,
       )
-      .all(projectId) as Omit<TaskModule, "columns">[];
+      .all(projectId) as ModuleDbRow<Omit<TaskModule, "columns">>[];
     const columns = this.db
       .prepare(
         `SELECT id, module_id, name, status, position FROM task_columns
@@ -109,29 +151,29 @@ export class TaskModuleStore {
          ORDER BY ${STATUS_ORDER}, position, id`,
       )
       .all(projectId) as TaskColumn[];
-    return modules.map((m) => ({ ...m, columns: columns.filter((c) => c.module_id === m.id) }));
+    return modules.map((m) => ({ ...toModule(m), columns: columns.filter((c) => c.module_id === m.id) }));
   }
 
   /** The project's first module, creating `General` when it has none. Silent:
    *  not logged and no event, because any reader gets the same row. */
   firstModule(projectId: number): TaskModuleRow {
-    const find = (): TaskModuleRow | undefined =>
+    const find = (): ModuleDbRow<TaskModuleRow> | undefined =>
       this.db
-        .prepare(`SELECT id, project_id, name, position FROM task_modules WHERE project_id = ? ORDER BY position, id LIMIT 1`)
-        .get(projectId) as TaskModuleRow | undefined;
+        .prepare(`${SELECT_MODULE} FROM task_modules m WHERE m.project_id = ? ORDER BY m.position, m.id LIMIT 1`)
+        .get(projectId) as ModuleDbRow<TaskModuleRow> | undefined;
     const first = find();
-    if (first) return first;
+    if (first) return toModule(first);
     this.db
       .prepare(`INSERT INTO task_modules (project_id, name, position, created_at) VALUES (?, ?, 1, ?)`)
       .run(projectId, DEFAULT_MODULE_NAME, new Date().toISOString());
-    return find() as TaskModuleRow;
+    return toModule(find() as ModuleDbRow<TaskModuleRow>);
   }
 
   getModule(id: number): TaskModuleRow | null {
-    const row = this.db.prepare(`SELECT id, project_id, name, position FROM task_modules WHERE id = ?`).get(id) as
-      | TaskModuleRow
+    const row = this.db.prepare(`${SELECT_MODULE} FROM task_modules m WHERE m.id = ?`).get(id) as
+      | ModuleDbRow<TaskModuleRow>
       | undefined;
-    return row ?? null;
+    return row ? toModule(row) : null;
   }
 
   getColumn(id: number): TaskColumn | null {
@@ -212,8 +254,45 @@ export class TaskModuleStore {
       .prepare(`SELECT COUNT(*) AS total FROM task_modules WHERE project_id = ?`)
       .get(cur.project_id) as { total: number };
     if (total <= 1) throw new TaskConflictError(`cannot delete the last module of a project`);
+    if (cur.is_general) {
+      throw new TaskConflictError(`'${cur.name}' holds the instructions of every board, so it cannot be deleted. Rename it instead`);
+    }
     this.db.prepare(`DELETE FROM task_modules WHERE id = ?`).run(id);
     this.afterChange("delete", "board_module", cur.project_id, cur.name);
+  }
+
+  // ─── Instructions ───
+
+  /** What governs a board: General's instructions, then its own. With no module,
+   *  every board's. Boards without any are left out. */
+  instructionsFor(projectId: number, moduleId?: number): BoardInstructions[] {
+    const modules = this.list(projectId);
+    return [...modules.filter((m) => m.is_general), ...modules.filter((m) => !m.is_general)]
+      .filter((m) => m.instructions && (moduleId === undefined || m.is_general || m.id === moduleId))
+      .map((m) => ({ module: m.name, text: m.instructions, version: m.instructions_version }));
+  }
+
+  /** The module whose instructions apply to every board. */
+  generalModule(projectId: number): TaskModuleRow {
+    return this.list(projectId).find((m) => m.is_general) as TaskModuleRow;
+  }
+
+  /** Replaces the whole text, so the writer must have read the current one.
+   *  `expected_version` may be left out only while there is none to lose. */
+  setInstructions(id: number, input: { text: string; expected_version?: number }): TaskModuleRow {
+    const cur = this.requireModule(id);
+    const text = input.text.replace(/\r\n?/g, "\n").trim();
+    if (text.length > INSTRUCTIONS_MAX) throw new Error(`instructions must be ≤ ${INSTRUCTIONS_MAX} chars`);
+    if (text === cur.instructions) return cur;
+    const known = input.expected_version ?? (cur.instructions ? undefined : cur.instructions_version);
+    if (known !== cur.instructions_version) {
+      throw new BoardInstructionsStaleError(cur.name, input.expected_version, cur.instructions_version);
+    }
+    this.db
+      .prepare(`UPDATE task_modules SET instructions = ?, instructions_version = instructions_version + 1 WHERE id = ?`)
+      .run(text, id);
+    this.afterChange("edit", "board_module", cur.project_id, `${cur.name} instructions`);
+    return this.requireModule(id);
   }
 
   // ─── Columns ───

@@ -292,6 +292,11 @@ export interface TaskModule {
   project_id: number;
   name: string;
   position: number;
+  /** For whoever works on the board, people and agents. Empty when there are none. */
+  instructions: string;
+  instructions_version: number;
+  /** Its instructions apply to every board, so it cannot be deleted. */
+  is_general: boolean;
   /** Archived tasks included, because it drives the delete guard. */
   task_count: number;
   columns: TaskColumn[];
@@ -923,6 +928,30 @@ export const portalApi = createApi({
       ],
     }),
 
+    setBoardInstructions: builder.mutation<
+      Pick<TaskModule, "instructions" | "instructions_version">,
+      { id: number; projectId: number; text: string; expectedVersion: number }
+    >({
+      query: ({ id, text, expectedVersion }) => ({
+        url: `modules/${id}/instructions`,
+        method: "PUT",
+        body: { text, expected_version: expectedVersion },
+      }),
+      // At once, or the old text would show until the list is fetched again.
+      async onQueryStarted({ id, projectId }, { dispatch, queryFulfilled }) {
+        const saved = await queryFulfilled.catch(() => null);
+        if (!saved) return;
+        const { instructions, instructions_version } = saved.data;
+        dispatch(
+          portalApi.util.updateQueryData("listProjectModules", projectId, (cached) => {
+            const module = cached.modules.find((m) => m.id === id);
+            if (module) Object.assign(module, { instructions, instructions_version });
+          }),
+        );
+      },
+      invalidatesTags: (_r, _e, arg) => [{ type: "Modules", id: arg.projectId }],
+    }),
+
     deleteModule: builder.mutation<{ deleted: boolean }, { id: number; projectId: number }>({
       query: ({ id }) => ({ url: `modules/${id}`, method: "DELETE" }),
       invalidatesTags: (_r, _e, arg) => [{ type: "Modules", id: arg.projectId }],
@@ -1507,6 +1536,7 @@ export const {
   useDeleteNoteMutation,
   useAddModuleMutation,
   useUpdateModuleMutation,
+  useSetBoardInstructionsMutation,
   useDeleteModuleMutation,
   useAddColumnMutation,
   useUpdateColumnMutation,
