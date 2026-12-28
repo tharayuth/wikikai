@@ -67,8 +67,9 @@ const EXT_TO_MIME: Record<string, string> = {
 };
 
 /** Types a browser can show inline safely. Everything else — HTML, SVG,
- *  scripts, office files, archives — stays download-only, so nothing a
- *  user uploads can ever execute as a page in the portal's origin. Text
+ *  scripts, office files, archives — is not on this list, so nothing a
+ *  user uploads can ever execute as a page in the portal's origin. (HTML
+ *  has a view of its own, in a sandbox: see lib/fileView.ts.) Text
  *  formats are viewed as plain text (a CSV or JSON is readable that way
  *  and can't carry markup). */
 const VIEWABLE: Record<string, string> = {

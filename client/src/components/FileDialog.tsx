@@ -5,8 +5,9 @@ import { useGetProjectFileQuery, type ProjectFileInfo } from "../store/api";
 import { useBackdropClose } from "../hooks/useBackdropClose";
 import { buildTaskLink, buildUrl, currentQueryString, navigateTo, withoutCalendar } from "../hooks/useHash";
 import { copyText } from "../lib/clipboard";
-import { fileViewUrl, showFilePreview } from "../lib/fileViewer";
+import { showFilePreview } from "../lib/fileViewer";
 import { documentSnippet } from "../lib/projectFiles";
+import { fileViewHref, isHtmlFile } from "../../../src/lib/fileView.js";
 import { formatBytes } from "../../../src/lib/formatBytes.js";
 
 const TYPE_LABELS: Record<ProjectFileInfo["type"], string> = { image: "Image", video: "Video", pdf: "PDF", other: "File" };
@@ -109,7 +110,10 @@ function FileDetails({
     <div className="file-details">
       <div className="file-details-actions">
         <a className="file-btn primary" href={`/api/files/${file.id}/download`}>Download</a>
-        <a className="file-btn" href={fileViewUrl(file.src)} target="_blank" rel="noopener">Open in a tab</a>
+        <a className="file-btn" href={fileViewHref(file.src)} target="_blank" rel="noopener">Open in a tab</a>
+        {isHtmlFile(file.src) && (
+          <a className="file-btn" href={`${file.src}?view=1`} target="_blank" rel="noopener">View source</a>
+        )}
         <button type="button" className="file-btn" onClick={() => void copy(window.location.origin + file.src, "Link copied")}>
           Copy link
         </button>

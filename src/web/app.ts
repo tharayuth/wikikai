@@ -57,6 +57,7 @@ import type { ProjectFileStore } from "../store/projectFiles.js";
 import type { TaskStore } from "../store/tasks.js";
 import { attachFileRoutes } from "./fileRoutes.js";
 import { attachNoteRoutes } from "./noteRoutes.js";
+import { PAGE_SANDBOX, isHtmlFile } from "../lib/fileView.js";
 import { disposition, sendStored } from "./sendStored.js";
 import { attachTaskRoutes } from "./taskRoutes.js";
 
@@ -220,6 +221,8 @@ export function buildApp(opts: BuildAppOptions): Express {
   // origin. `?view=1` shows it inline instead: PDF / images / audio / video
   // by extension, and ANY file whose bytes are text (sniffed, ≤ 5MB) as
   // text/plain under a sandboxing CSP — so `.http` or `.sql` previews work.
+  // `?view=page` renders an HTML file, in a sandbox that gives it an origin of
+  // its own, so its scripts run without the reader's session.
   // Everything else silently falls back to the download.
   app.get("/file/:filename", (req, res, next) => {
     try {
@@ -238,7 +241,25 @@ export function buildApp(opts: BuildAppOptions): Express {
         res.status(404).type("text/plain").send("file missing");
         return;
       }
-      const wantInline = req.query.view === "1";
+      if (req.query.view === "page" && isHtmlFile(meta.ext)) {
+        // A charset here beats the file's own <meta>, so only claim what is true.
+        // setHeader, because Express's own res.set() would always add one.
+        const utf8 = meta.size_bytes <= TEXT_PREVIEW_MAX_BYTES && isProbablyText(fs.readFileSync(fp));
+        res.setHeader("Content-Type", utf8 ? "text/html; charset=utf-8" : "text/html");
+        res.set({
+          "Content-Disposition": disposition("inline", meta.name),
+          "Content-Security-Policy": `sandbox ${PAGE_SANDBOX}`,
+          "X-Content-Type-Options": "nosniff",
+          // The address is what gives access to the file, so other sites must not see it.
+          "Referrer-Policy": "no-referrer",
+          // Revalidated, so a change to these headers reaches files already opened.
+          // no-transform for the same reason as sendPageHtml: a proxy must not edit it.
+          "Cache-Control": "private, no-cache, no-transform",
+        });
+        sendStored(res, fp);
+        return;
+      }
+      const wantInline = req.query.view === "1" || req.query.view === "page";
       let inlineType = wantInline ? inlineViewMime(meta.ext) : null;
       let textBody: Buffer | null = null;
       if (wantInline && !inlineType && meta.size_bytes <= TEXT_PREVIEW_MAX_BYTES) {

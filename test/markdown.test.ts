@@ -49,6 +49,8 @@ describe("renderMarkdown", () => {
     expect(html).toContain("final &amp; signed");
     expect(html).toContain(`href="/file/${hash}.pdf" download`);
     expect(html).toContain(`href="/file/${hash}.pdf?view=1" target="_blank" rel="noopener">View`);
+    const page = await renderMarkdown("```file\n" + JSON.stringify({ src: `/file/${hash}.html`, name: "a.html" }) + "\n```");
+    expect(page).toContain(`href="/file/${hash}.html?view=page"`);
   });
 
   it("carries the card's display data as attributes for the in-app viewer", async () => {

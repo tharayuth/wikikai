@@ -4,11 +4,14 @@
  * One plain-DOM overlay used by both the signed-in article and the public
  * share view (same reasoning as `imageLightbox`: a hook-bound React modal
  * would leave the share view without one). Images, PDFs and audio/video
- * render natively; anything else is fetched through `?view=1`, which the
- * server answers as text/plain when the bytes are text and as a download
- * otherwise — so a `.http`, `.sql` or `.yaml` opens right here, and a zip
- * gets a clear "download instead" instead of a broken pane.
+ * render natively, and HTML as a page in a sandboxed frame; anything else is
+ * fetched through `?view=1`, which the server answers as text/plain when the
+ * bytes are text and as a download otherwise — so a `.http`, `.sql` or `.yaml`
+ * opens right here, and a zip gets a clear "download instead" instead of a
+ * broken pane.
  */
+import { PAGE_SANDBOX, fileViewHref, isHtmlFile } from "../../../src/lib/fileView.js";
+
 export interface FileViewerContent {
   src: string;
   name: string;
@@ -35,16 +38,11 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-/** Where a browser can show the file rather than download it. */
-export function fileViewUrl(src: string): string {
-  return src.startsWith("/img/") ? src : `${src}?view=1`;
-}
-
 /** Fill `body` with the file itself. Returns a function that stops a load still
  *  under way from writing into a closed viewer. */
 export function showFilePreview(body: HTMLElement, file: { src: string; name: string }): () => void {
   const ext = extOf(file.src);
-  const viewUrl = fileViewUrl(file.src);
+  const viewUrl = fileViewHref(file.src);
   let aborted = false;
 
   const showMessage = (text: string): void => {
@@ -56,8 +54,10 @@ export function showFilePreview(body: HTMLElement, file: { src: string; name: st
     img.src = viewUrl;
     img.alt = file.name;
     body.appendChild(img);
-  } else if (ext === "pdf") {
+  } else if (ext === "pdf" || isHtmlFile(ext)) {
     const frame = el("iframe", "file-viewer-frame");
+    // The response sandboxes itself too. A PDF gets none: it stops the browser's viewer.
+    if (ext !== "pdf") frame.setAttribute("sandbox", PAGE_SANDBOX);
     frame.src = viewUrl;
     frame.title = file.name;
     body.appendChild(frame);
@@ -104,7 +104,7 @@ export function showFilePreview(body: HTMLElement, file: { src: string; name: st
 
 /** Open the viewer. Returns a closer; calling it twice is harmless. */
 export function openFileViewer(content: FileViewerContent): () => void {
-  const viewUrl = fileViewUrl(content.src);
+  const viewUrl = fileViewHref(content.src);
 
   const overlay = el("div", "file-viewer");
   const dialog = el("div", "file-viewer-dialog");

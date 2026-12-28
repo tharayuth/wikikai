@@ -1552,6 +1552,33 @@ describe("HTTP routes", () => {
       expect(r.headers["content-type"]).not.toMatch(/svg/);
     });
 
+    it("?view=page renders HTML, but never in the portal's origin", async () => {
+      const page = files.add(Buffer.from("<h1>ใบแจ้ง</h1><script>1</script>"), "ใบแจ้ง.HTML");
+      let r = await req(app).get(`${page.src}?view=page`);
+      expect(r.status).toBe(200);
+      expect(r.headers["content-type"]).toBe("text/html; charset=utf-8");
+      expect(r.headers["content-disposition"]).toMatch(/^inline;/);
+      expect(r.text).toContain("<h1>ใบแจ้ง</h1>");
+      const csp = r.headers["content-security-policy"];
+      expect(csp).toMatch(/^sandbox .*allow-scripts/);
+      expect(csp).not.toContain("allow-same-origin");
+      expect(csp).not.toContain("allow-top-navigation");
+      expect(r.headers["referrer-policy"]).toBe("no-referrer");
+      expect(r.headers["cache-control"]).toBe("private, no-cache, no-transform");
+      expect((await req(app).get(`${page.src}?view=page`).set("If-None-Match", r.headers.etag)).status).toBe(304);
+
+      // An older Thai encoding: the file's own <meta> has to decide.
+      const old = files.add(Buffer.from([0x3c, 0x70, 0x3e, 0xa1, 0xd2, 0xc3]), "old.htm");
+      r = await req(app).get(`${old.src}?view=page`);
+      expect(r.headers["content-type"]).toBe("text/html");
+
+      // Asking for a page does not make one of anything else.
+      const svg = files.add(Buffer.from("<svg onload=alert(1)/>"), "y.svg");
+      r = await req(app).get(`${svg.src}?view=page`);
+      expect(r.headers["content-type"]).toMatch(/^text\/plain/);
+      expect((await req(app).get(page.src)).headers["content-disposition"]).toMatch(/^attachment;/);
+    });
+
     it("404s for unknown hashes, wrong extensions, and traversal", async () => {
       const meta = files.add(Buffer.from("x"), "x.txt");
       expect((await req(app).get(`/file/${"0".repeat(64)}.txt`)).status).toBe(404);

@@ -274,7 +274,7 @@ To attach a downloadable file (PDF, CSV, XLSX, ZIP, …) to a page:
    ```
    ```
 
-   Several files → a JSON array of those objects in one fence. Renders a card: name · size · type · description · **View** (in-app dialog: images / PDF / audio / video natively, any text file as plain text — sniffed by content, so `.http` / `.sql` / no extension work; binaries point to Download) · **Download**. The download is saved under `name` (the original filename); the server keeps the bytes under an opaque `/file/<sha256>.<ext>`.
+   Several files → a JSON array of those objects in one fence. Renders a card: name · size · type · description · **View** (in-app dialog: images / PDF / audio / video natively, `.html` as a live page in a sandbox with no access to WikiKai, any other text file as plain text — sniffed by content, so `.http` / `.sql` / no extension work; binaries point to Download) · **Download**. The download is saved under `name` (the original filename); the server keeps the bytes under an opaque `/file/<sha256>.<ext>`.
 3. Once a page or task uses it, the file is in that project's Files and stays there until a person deletes it in the portal, even after the page drops it. Images follow the same rule, so moving either between pages is safe. Only an upload that names no `project` and that nothing ever uses is cleaned up, after 7 days.
 
 Max 50MB per file.

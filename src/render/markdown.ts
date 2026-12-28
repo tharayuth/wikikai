@@ -5,6 +5,7 @@ import { parseSecretEnvelope } from "../lib/secret.js";
 import { parseAnnotation } from "../lib/blockAnnotation.js";
 import anchor from "markdown-it-anchor";
 import { createHighlighter, type Highlighter } from "shiki";
+import { fileViewHref } from "../lib/fileView.js";
 import { formatBytes } from "../lib/formatBytes.js";
 
 const SHIKI_LANGS = [
@@ -427,7 +428,7 @@ function renderFileBlock(
         desc +
         `</div>` +
         `<div class="file-card-actions">` +
-        `<a class="file-card-view" href="${src}?view=1" target="_blank" rel="noopener">View</a>` +
+        `<a class="file-card-view" href="${fileViewHref(src)}" target="_blank" rel="noopener">View</a>` +
         `<a class="file-card-download" href="${src}" download>Download</a>` +
         `</div>` +
         `</div>`
