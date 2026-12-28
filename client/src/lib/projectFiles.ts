@@ -1,8 +1,8 @@
-import type { FileFolder, FileType, ProjectFile } from "../store/api";
+import type { FileFolder, FileType, ProjectApp, ProjectFile } from "../store/api";
 
 /** What the Files tab shows, worked out from the whole tree of a project. */
 
-export type FileFilter = "all" | FileType | "unused";
+export type FileFilter = "all" | "app" | FileType | "unused";
 export type FileSortKey = "name" | "size" | "added";
 
 export interface FileSort {
@@ -12,6 +12,7 @@ export interface FileSort {
 
 export const FILE_FILTERS: readonly { filter: FileFilter; label: string }[] = [
   { filter: "all", label: "All" },
+  { filter: "app", label: "Apps" },
   { filter: "image", label: "Images" },
   { filter: "video", label: "Video" },
   { filter: "pdf", label: "PDF" },
@@ -30,12 +31,32 @@ export interface FileRow extends ProjectFile {
   where: string | null;
 }
 
+export interface AppRow extends ProjectApp {
+  where: string | null;
+}
+
+export interface FileTree {
+  folders: readonly FileFolder[];
+  files: readonly ProjectFile[];
+  apps: readonly ProjectApp[];
+}
+
 export function isUnusedFile(file: Pick<ProjectFile, "used_by">): boolean {
-  return file.used_by.documents.length + file.used_by.tasks.length === 0;
+  const { documents, tasks, apps } = file.used_by;
+  return documents.length + tasks.length + apps.length === 0;
+}
+
+export function isUnusedApp(app: Pick<ProjectApp, "used_by">): boolean {
+  const { documents, tasks, elsewhere } = app.used_by;
+  return documents.length + tasks.length + elsewhere === 0;
 }
 
 function matches(file: ProjectFile, filter: FileFilter): boolean {
   return filter === "all" || (filter === "unused" ? isUnusedFile(file) : file.type === filter);
+}
+
+function matchesApp(app: ProjectApp, filter: FileFilter): boolean {
+  return filter === "all" || filter === "app" || (filter === "unused" && isUnusedApp(app));
 }
 
 /** From the top level down to `id`. Empty for the top level or a folder that is gone. */
@@ -63,19 +84,19 @@ export function folderWithDescendants(folders: readonly FileFolder[], id: number
   return out;
 }
 
-/** The files in a folder at any depth. Null is the top level, so every file. */
-export function filesBelow(
-  files: readonly ProjectFile[],
+/** The files or apps in a folder at any depth. Null is the top level, so all of them. */
+export function filesBelow<T extends { folder_id: number | null }>(
+  files: readonly T[],
   folders: readonly FileFolder[],
   folderId: number | null,
-): readonly ProjectFile[] {
+): readonly T[] {
   if (folderId === null) return files;
   const inside = folderWithDescendants(folders, folderId);
   return files.filter((f) => f.folder_id !== null && inside.has(f.folder_id));
 }
 
-export function filterCounts(files: readonly ProjectFile[]): Record<FileFilter, number> {
-  const counts: Record<FileFilter, number> = { all: 0, image: 0, video: 0, pdf: 0, other: 0, unused: 0 };
+export function filterCounts(files: readonly ProjectFile[], apps: readonly ProjectApp[]): Record<FileFilter, number> {
+  const counts: Record<FileFilter, number> = { all: apps.length, app: apps.length, image: 0, video: 0, pdf: 0, other: 0, unused: apps.filter(isUnusedApp).length };
   for (const file of files) {
     counts.all++;
     counts[file.type]++;
@@ -98,37 +119,47 @@ function sorted<T extends { id: number; name: string }>(rows: T[], sort: FileSor
 }
 
 /**
- * One folder, folders first; or with a filter or search text, every match in it
- * and below, with its path. Folders have no date, so sorting by one leaves them
- * by name.
+ * One folder: folders, then apps, then files. With a filter or search text, every
+ * match in it and below, with its path. Folders have no date, so sorting by one
+ * leaves them by name.
  */
 export function browseFiles(
-  tree: { folders: readonly FileFolder[]; files: readonly ProjectFile[] },
+  tree: FileTree,
   view: { folderId: number | null; filter: FileFilter; text: string; sort: FileSort },
-): { folders: FolderRow[]; files: FileRow[] } {
+): { folders: FolderRow[]; apps: AppRow[]; files: FileRow[] } {
   const { folderId, filter, sort } = view;
   const text = view.text.trim().toLowerCase();
   const paths = new Map(tree.folders.map((f) => [f.id, folderPath(tree.folders, f.id)]));
-  const pathOf = (file: ProjectFile): string => (file.folder_id === null ? "" : paths.get(file.folder_id) ?? "");
-  const fileValue = (f: ProjectFile): number | string => (sort.key === "size" ? f.size_bytes : f.created_at);
+  const value = (row: ProjectFile | ProjectApp): number | string => (sort.key === "size" ? row.size_bytes : row.created_at);
 
   if (filter !== "all" || text) {
-    const files = filesBelow(tree.files, tree.folders, folderId)
-      .map((file) => ({ ...file, where: pathOf(file) }))
-      .filter((file) => matches(file, filter) && `${file.where}/${file.name}`.toLowerCase().includes(text));
-    return { folders: [], files: sorted(files, sort, fileValue) };
+    const found = <T extends ProjectFile | ProjectApp>(rows: readonly T[], fits: (row: T) => boolean): (T & { where: string })[] =>
+      sorted(
+        filesBelow(rows, tree.folders, folderId)
+          .map((row) => ({ ...row, where: row.folder_id === null ? "" : paths.get(row.folder_id) ?? "" }))
+          .filter((row) => fits(row) && `${row.where}/${row.name}`.toLowerCase().includes(text)),
+        sort,
+        value,
+      );
+    return {
+      folders: [],
+      apps: found(tree.apps, (app) => matchesApp(app, filter)),
+      files: found(tree.files, (file) => matches(file, filter)),
+    };
   }
 
   const folders = tree.folders
     .filter((f) => f.parent_id === folderId)
     .map((f) => {
-      const below = filesBelow(tree.files, tree.folders, f.id);
-      return { ...f, count: below.length, bytes: below.reduce((sum, file) => sum + file.size_bytes, 0) };
+      const below = [...filesBelow(tree.files, tree.folders, f.id), ...filesBelow(tree.apps, tree.folders, f.id)];
+      return { ...f, count: below.length, bytes: below.reduce((sum, row) => sum + row.size_bytes, 0) };
     });
-  const files = tree.files.filter((f) => f.folder_id === folderId).map((file) => ({ ...file, where: null }));
+  const here = <T extends ProjectFile | ProjectApp>(rows: readonly T[]): (T & { where: null })[] =>
+    sorted(rows.filter((row) => row.folder_id === folderId).map((row) => ({ ...row, where: null })), sort, value);
   return {
     folders: sorted(folders, sort.key === "added" ? { key: "name", desc: false } : sort, (f) => f.bytes),
-    files: sorted(files, sort, fileValue),
+    apps: here(tree.apps),
+    files: here(tree.files),
   };
 }
 
@@ -142,7 +173,11 @@ export interface MoveTarget {
 /** Every place a selection could go, as an indented tree. Mirrors what the server
  *  allows: `Documents` itself takes nothing, a document's folder takes files only,
  *  and a folder cannot go inside itself. */
-export function moveTargets(folders: readonly FileFolder[], movingFolders: readonly number[]): MoveTarget[] {
+export function moveTargets(
+  folders: readonly FileFolder[],
+  movingFolders: readonly number[],
+  movingApps = false,
+): MoveTarget[] {
   const blocked = new Set(movingFolders.flatMap((id) => [...folderWithDescendants(folders, id)]));
   const out: MoveTarget[] = [{ id: null, name: "Top level", depth: 0, disabled: false }];
   const visit = (parentId: number | null, depth: number): void => {
@@ -152,7 +187,7 @@ export function moveTargets(folders: readonly FileFolder[], movingFolders: reado
         id: f.id,
         name: f.name,
         depth,
-        disabled: blocked.has(f.id) || !holdsFiles || (f.locked && movingFolders.length > 0),
+        disabled: blocked.has(f.id) || !holdsFiles || (f.locked && (movingApps || movingFolders.length > 0)),
       });
       visit(f.id, depth + 1);
     }
@@ -172,4 +207,16 @@ export function documentSnippet(file: ProjectFile): string {
   if (file.kind === "image") return `![${fileStem(file.name).replace(/[[\]\\]/g, " ").trim()}](${file.src})`;
   const { src, name, size_bytes, mime } = file;
   return "```file\n" + JSON.stringify({ src, name, size_bytes, mime }) + "\n```";
+}
+
+/** What to paste into a page to show an app there. */
+export function appSnippet(app: Pick<ProjectApp, "id">): string {
+  return "```app\n" + JSON.stringify({ src: `/app/${app.id}`, height: 480 }) + "\n```";
+}
+
+/** `3 files, 1 app`, leaving out what there is none of. */
+export function contentsLabel(files: number, apps: number): string {
+  const count = (n: number, one: string): string => `${n.toLocaleString()} ${one}${n === 1 ? "" : "s"}`;
+  if (apps === 0) return count(files, "file");
+  return files === 0 ? count(apps, "app") : `${count(files, "file")}, ${count(apps, "app")}`;
 }

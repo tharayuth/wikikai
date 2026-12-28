@@ -701,4 +701,36 @@ describe("table cell line breaks", () => {
     expect(out).toContain("&lt;brx&gt;");
     expect(out).toContain("&lt;b&gt;r&lt;/b&gt;");
   });
+
+  describe("app blocks", () => {
+    const app = (body: string, info = "app"): Promise<string> =>
+      renderMarkdown("```" + info + "\n" + body + "\n```", {
+        app: (id) => (id === 12 ? { name: 'A "b"', src: "/app/12/key/", href: "/app/12" } : null),
+      });
+
+    it("runs the app in a sandboxed frame, at the height asked for", async () => {
+      const html = await app('{"src":"/app/12","height":300}', 'app {@7 "Flow"}');
+      expect(html).toContain('<div class="app-embed" data-block-id="7" style="--block-h:300px">');
+      expect(html).toMatch(/<iframe class="app-frame" src="\/app\/12\/key\/" title="A &quot;b&quot;" loading="lazy" sandbox="allow-scripts /);
+      expect(html).not.toContain("allow-same-origin");
+      expect(html).toContain('<div class="block-caption">Flow</div>');
+      expect(html).toContain('<a href="/app/12" target="_blank" rel="noopener">Open ↗</a>');
+    });
+
+    it("keeps the height sensible, and lets a dragged one win", async () => {
+      expect(await app('{"src":"/app/12"}')).toContain("--block-h:480px");
+      expect(await app('{"src":"/app/12","height":9999}')).toContain("--block-h:1600px");
+      expect(await app('{"src":"/app/12","height":"x"}')).toContain("--block-h:480px");
+      expect(await app('{"src":"/app/12","height":300}', "app {@7 h=640}")).toContain("--block-h:640px");
+    });
+
+    it("says so when the reader cannot have the app, or the block is wrong", async () => {
+      expect(await app('{"src":"/app/13"}')).toContain("This app is not available here.");
+      expect(await app('{"src":"/app/13"}')).not.toContain("<iframe");
+      for (const bad of ["{", "null", "[]", '{"src":"https://x.test/app/12"}', '{"src":"/app/12/key/"}']) {
+        expect(await app(bad), bad).toContain("render-error");
+      }
+      expect(await renderMarkdown('```app\n{"src":"/app/12"}\n```')).toContain('<a href="/app/12" target="_blank" rel="noopener">Open app 12 ↗</a>');
+    });
+  });
 });

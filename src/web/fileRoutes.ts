@@ -4,6 +4,7 @@ import { z } from "zod";
 import { assertProjectAccess, type AccessLevel } from "../lib/permissions.js";
 import { FILE_MAX_BYTES, extForFileName, sanitizeFileName, type FileStore } from "../store/files.js";
 import { IMAGE_MAX_BYTES, sniffImageMime, type ImageStore } from "../store/images.js";
+import type { AppStore } from "../store/apps.js";
 import type { PermissionStore } from "../store/permissions.js";
 import {
   FileConflictError,
@@ -15,6 +16,8 @@ import { disposition, sendStored } from "./sendStored.js";
 
 export interface FileRouteOptions {
   projectFiles: ProjectFileStore;
+  /** Listed with the files. Their own routes are in appRoutes.ts. */
+  apps?: AppStore;
   images: ImageStore;
   files: FileStore;
   permissions: PermissionStore;
@@ -44,7 +47,7 @@ function imageMimeOf(bytes: Buffer, name: string): string | null {
 }
 
 export function attachFileRoutes(app: Express, opts: FileRouteOptions): void {
-  const { projectFiles, images, files, permissions, aclEnabled } = opts;
+  const { projectFiles, apps, images, files, permissions, aclEnabled } = opts;
 
   const gate = (req: Request, project: string, need: AccessLevel): void => {
     if (!req.user || !aclEnabled || req.user.is_admin) return;
@@ -93,7 +96,7 @@ export function attachFileRoutes(app: Express, opts: FileRouteOptions): void {
   app.get("/api/projects/:id/files", (req, res, next) => {
     try {
       const { id, name } = project(req, "view");
-      res.json({ can_edit: canEdit(req, name), ...projectFiles.tree(id) });
+      res.json({ can_edit: canEdit(req, name), ...projectFiles.tree(id), apps: apps?.list(id) ?? [] });
     } catch (e) {
       fail(e, res, next);
     }

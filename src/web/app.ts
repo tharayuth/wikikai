@@ -2,7 +2,7 @@ import express, { type Express, type Request, type Response, type NextFunction, 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { renderMarkdown } from "../render/markdown.js";
+import { renderMarkdown, type RenderOptions } from "../render/markdown.js";
 import type { KnowledgeStore } from "../store/knowledge.js";
 import type { PageStore } from "../store/pages.js";
 import {
@@ -53,11 +53,13 @@ import {
 } from "../store/knowledge.js";
 import { ProjectHasFilesError } from "../store/filePlacement.js";
 import type { NoteStore } from "../store/notes.js";
+import type { AppStore } from "../store/apps.js";
 import type { ProjectFileStore } from "../store/projectFiles.js";
 import type { TaskStore } from "../store/tasks.js";
 import { attachFileRoutes } from "./fileRoutes.js";
 import { attachNoteRoutes } from "./noteRoutes.js";
 import { PAGE_SANDBOX, isHtmlFile } from "../lib/fileView.js";
+import { appsForReader, appsForShare, attachAppRoutes, type AppRouteOptions } from "./appRoutes.js";
 import { disposition, sendStored } from "./sendStored.js";
 import { attachTaskRoutes } from "./taskRoutes.js";
 
@@ -82,6 +84,8 @@ export interface BuildAppOptions {
   notes?: NoteStore;
   /** The Files tab. Needs `files` as well. */
   projectFiles?: ProjectFileStore;
+  /** Apps. Needs `projectFiles` as well. */
+  apps?: AppStore;
   /** Defaults to true. When false, project-level ACL is bypassed. */
   projectAclEnabled?: boolean;
   handlers: ToolHandlers;
@@ -156,8 +160,15 @@ export function buildApp(opts: BuildAppOptions): Express {
   // and anonymous SPA loads get redirected to /login.
   app.use(requireAuth(authOpts));
   attachAuthRoutes(app, authOpts);
+  const appOpts: AppRouteOptions | null =
+    opts.apps && opts.projectFiles
+      ? { apps: opts.apps, projectFiles: opts.projectFiles, permissions: opts.permissions, aclEnabled }
+      : null;
+  if (appOpts) attachAppRoutes(app, appOpts);
+  /** For rendering what a signed-in reader opens. */
+  const forReader = (req: Request): RenderOptions => (appOpts ? { app: appsForReader(appOpts, req) } : {});
   if (opts.tasks) {
-    attachTaskRoutes(app, { tasks: opts.tasks, permissions: opts.permissions, aclEnabled });
+    attachTaskRoutes(app, { tasks: opts.tasks, permissions: opts.permissions, aclEnabled, forReader });
   }
   if (opts.notes && opts.permissions) {
     attachNoteRoutes(app, { notes: opts.notes, permissions: opts.permissions, aclEnabled });
@@ -165,6 +176,7 @@ export function buildApp(opts: BuildAppOptions): Express {
   if (opts.projectFiles && opts.files) {
     attachFileRoutes(app, {
       projectFiles: opts.projectFiles,
+      apps: opts.apps,
       images: opts.images,
       files: opts.files,
       permissions: opts.permissions,
@@ -895,7 +907,10 @@ export function buildApp(opts: BuildAppOptions): Express {
         res.status(404).type("text/html").send("<p>not found</p>");
         return;
       }
-      const html = await renderMarkdown(opts.pages.readLines(pid).content);
+      const html = await renderMarkdown(
+        opts.pages.readLines(pid).content,
+        appOpts ? { app: appsForShare(appOpts, k.project ?? null) } : {},
+      );
       sendPageHtml(res, html);
     } catch (e) {
       next(e);
@@ -1265,7 +1280,7 @@ export function buildApp(opts: BuildAppOptions): Express {
       } else {
         content = opts.pages.readLines(pid).content;
       }
-      const html = await renderMarkdown(content);
+      const html = await renderMarkdown(content, forReader(req));
       sendPageHtml(res, html);
     } catch (e) {
       next(e);

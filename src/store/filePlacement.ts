@@ -39,7 +39,7 @@ export class ProjectHasFilesError extends Error {
     name: string,
     public readonly count: number,
   ) {
-    super(`project "${name}" holds ${count} file(s). Delete them first.`);
+    super(`project "${name}" holds ${count} file(s) or app(s). Delete them first.`);
     this.name = "ProjectHasFilesError";
   }
 }
@@ -165,7 +165,7 @@ export const TASK_TEXTS = `(
   SELECT t.id, t.project_id, t.title, c.body FROM task_comments c JOIN tasks t ON t.id = c.task_id
 )`;
 
-/** Whether one of the project's pages, tasks or task comments mentions the file. */
+/** Whether one of the project's pages, apps, tasks or task comments mentions the file. */
 export function isUsed(db: Db, projectId: number, hash: string): boolean {
   const onPage = db
     .prepare(
@@ -177,6 +177,10 @@ export function isUsed(db: Db, projectId: number, hash: string): boolean {
     )
     .get(hash, projectId);
   if (onPage) return true;
+  const inApp = db
+    .prepare(`SELECT 1 FROM app_assets s JOIN apps a ON a.id = s.app_id WHERE s.hash = ? AND a.project_id = ? LIMIT 1`)
+    .get(hash, projectId);
+  if (inApp) return true;
   const inTasks = db
     .prepare(`SELECT text FROM ${TASK_TEXTS} WHERE project_id = ? AND text LIKE '%' || ? || '%'`)
     .all(projectId, hash) as { text: string }[];
@@ -365,9 +369,14 @@ function placePageFiles(db: Db, pageId: number, refs: AssetRef[]): number | null
   return placeMissing(db, projectId, refs, () => documentFolder(db, projectId, doc.id)) > 0 ? projectId : null;
 }
 
-/** After a task's description or a comment is written. Tasks have no folder of their own. */
+/** After a task's description or a comment is written. */
 export function placeTaskFiles(db: Db, projectId: number, text: string): void {
-  if (placeMissing(db, projectId, assetRefs(text), () => null) > 0) {
+  placeLooseFiles(db, projectId, assetRefs(text));
+}
+
+/** Files used by something that has no folder of its own: a task or an app. */
+export function placeLooseFiles(db: Db, projectId: number, refs: AssetRef[]): void {
+  if (placeMissing(db, projectId, refs, () => null) > 0) {
     emitEvent({ type: "file-changed", project_id: projectId });
   }
 }

@@ -27,10 +27,10 @@ describe("MCP tool catalog", () => {
     // client pays for it at the start of every session. It rose from 40,000 for
     // `module` and `column` on the task tools, from 41,000 for the four note tools,
     // from 44,000 for the two project tools, from 45,000 for the two file tools and
-    // `project` and `folder` on uploads, from 47,000 for board instructions, and from
-    // 48,000 for task comments: by then every description held only what an agent
+    // `project` and `folder` on uploads, from 47,000 for board instructions, from
+    // 48,000 for task comments, and from 49,000 for the three app tools: by then every description held only what an agent
     // needs to call the tool correctly.
-    expect(size, `catalog is ${size} chars`).toBeLessThan(49_000);
+    expect(size, `catalog is ${size} chars`).toBeLessThan(52_500);
   });
 
   it("gives every tool a description", async () => {
@@ -62,6 +62,12 @@ describe("MCP tool catalog", () => {
     const names = (await listTools()).map((t) => t.name);
     expect(names).toEqual(expect.arrayContaining(["list_files", "edit_file"]));
     expect(names).not.toContain("delete_file");
+  });
+
+  it("exposes the app tools, with no way to delete", async () => {
+    const names = (await listTools()).map((t) => t.name);
+    expect(names).toEqual(expect.arrayContaining(["add_app", "read_app", "edit_app"]));
+    expect(names).not.toContain("delete_app");
   });
 
   it("does not expose internal-only fields", async () => {

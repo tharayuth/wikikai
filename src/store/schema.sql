@@ -410,3 +410,57 @@ CREATE TABLE IF NOT EXISTS page_assets (
 CREATE INDEX IF NOT EXISTS idx_page_assets_hash ON page_assets(hash);
 -- NOTE: `images.name` (original filename) and `pages.assets_version` (the page
 -- version `page_assets` was built from) are added by the in-place migration in db.ts.
+
+-- ───── Apps: small web apps, a set of files opened as one thing at /app/<id> ─────
+-- In the database, not on disk: one transaction writes a version, and a backup of
+-- the database holds them all. RESTRICT for the same reason as project_files.
+CREATE TABLE IF NOT EXISTS apps (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  project_id  INTEGER NOT NULL REFERENCES projects(id) ON DELETE RESTRICT,
+  folder_id   INTEGER REFERENCES file_folders(id) ON DELETE RESTRICT,  -- NULL = top level
+  name        TEXT NOT NULL,
+  description TEXT,
+  version     INTEGER NOT NULL,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_apps_project ON apps(project_id);
+CREATE INDEX IF NOT EXISTS idx_apps_folder ON apps(folder_id);
+
+CREATE TABLE IF NOT EXISTS app_versions (
+  app_id      INTEGER NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  version     INTEGER NOT NULL,
+  key         TEXT NOT NULL,                 -- gives access to its files, in their address
+  note        TEXT,
+  created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL,
+  PRIMARY KEY (app_id, version)
+);
+
+-- One row per content of a path, for the versions `since` up to, not including, `until`.
+CREATE TABLE IF NOT EXISTS app_files (
+  app_id      INTEGER NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  path        TEXT NOT NULL,
+  since       INTEGER NOT NULL,
+  until       INTEGER,                       -- NULL = in the current version
+  content     BLOB NOT NULL,
+  PRIMARY KEY (app_id, path, since)
+);
+
+-- Which stored files the current version of an app mentions.
+CREATE TABLE IF NOT EXISTS app_assets (
+  app_id      INTEGER NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL,
+  hash        TEXT NOT NULL,
+  PRIMARY KEY (app_id, kind, hash)
+);
+CREATE INDEX IF NOT EXISTS idx_app_assets_hash ON app_assets(hash);
+
+-- Which pages show which app. Written beside `page_assets`.
+CREATE TABLE IF NOT EXISTS page_apps (
+  page_id     INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+  app_id      INTEGER NOT NULL REFERENCES apps(id) ON DELETE CASCADE,
+  PRIMARY KEY (page_id, app_id)
+);
+CREATE INDEX IF NOT EXISTS idx_page_apps_app ON page_apps(app_id);

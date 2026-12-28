@@ -19,6 +19,7 @@ export type ActivityTarget =
   | "page"
   | "block"
   | "file"
+  | "app"
   | "image"
   | "task"
   | "board_task"

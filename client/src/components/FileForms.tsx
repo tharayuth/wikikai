@@ -114,6 +114,7 @@ export function FolderPicker({
   title,
   folders,
   movingFolders,
+  movingApps,
   currentId,
   onPick,
   onClose,
@@ -121,6 +122,7 @@ export function FolderPicker({
   title: string;
   folders: FileFolder[];
   movingFolders: number[];
+  movingApps: boolean;
   /** Where the selection is now, or undefined when it is spread over folders. */
   currentId: number | null | undefined;
   onPick: (folderId: number | null) => void;
@@ -129,7 +131,7 @@ export function FolderPicker({
   return (
     <FileFormDialog title={title} onClose={onClose}>
       <ul className="folder-picker">
-        {moveTargets(folders, movingFolders).map((target) => {
+        {moveTargets(folders, movingFolders, movingApps).map((target) => {
           const here = target.id === currentId;
           return (
             <li key={target.id ?? 0}>

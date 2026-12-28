@@ -1,6 +1,6 @@
 import type { FileType } from "../store/api";
 
-export type FileIconName = FileType | "folder" | "locked-folder";
+export type FileIconName = FileType | "app" | "folder" | "locked-folder";
 
 const PAPER = <path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5" />;
 const FOLDER = <path d="M3 18V6a1 1 0 0 1 1-1h5l2.5 3H20a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" />;
@@ -33,6 +33,12 @@ const ICONS: Record<FileIconName, JSX.Element> = {
     </>
   ),
   other: PAPER,
+  app: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9h18M6.2 6.5h.01M9.2 6.5h.01M10 12.5L8 14.5l2 2M14 12.5l2 2-2 2" />
+    </>
+  ),
 };
 
 /** The icon of a folder or a kind of file, coloured by `.file-icon-<name>`. */

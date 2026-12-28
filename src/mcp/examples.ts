@@ -16,6 +16,7 @@ export const EXAMPLE_KINDS = [
   "html",
   "images",
   "tasks",
+  "app",
 ] as const;
 
 export type ExampleKind = (typeof EXAMPLE_KINDS)[number];

@@ -79,9 +79,11 @@ src/
   store/notes.ts       Keep-style notes on a project: content versioning, pin, archive, trash
   store/projectFiles.ts a project's Files tab: folders, listing, uploads, rename, move, delete
   store/filePlacement.ts how files get there by themselves: page and task saves, moves, the repair on open
-  store/orphanGc.ts    deletes stored bytes that no page, task or project holds
+  store/apps.ts        apps: sets of web files with versions, their links, who uses them
+  store/appPlacement.ts which pages and tasks show an app, which files an app shows, moves between projects
+  store/orphanGc.ts    deletes stored bytes that no page, task, app or project holds
   store/schema.sql     SQLite schema (knowledge, pages, pages_fts)
-  mcp/server.ts        registers 49 tools on McpServer (input schemas come from handlers.ts)
+  mcp/server.ts        registers 52 tools on McpServer (input schemas come from handlers.ts)
   mcp/handlers.ts      Zod schemas + tool impls — single source of truth for tool shapes
   mcp/examples.ts      get_example helper (outline + slice)
   examples/*.md        markdown reference content (copied to dist/ by build:assets)
@@ -89,6 +91,12 @@ src/
   web/taskRoutes.ts    REST routes for tasks, modules, columns and milestones, thin over TaskStore
   web/noteRoutes.ts    REST routes for notes, thin over NoteStore
   web/fileRoutes.ts    REST routes for project files and folders, thin over ProjectFileStore
+  web/appRoutes.ts     runs apps in their sandbox (/app/12), REST routes for them, /app-lib
+  lib/appLibs.ts       the libraries apps can import; scripts/build-app-lib.ts bundles them
+  lib/appFiles.ts      what an app's file becomes when served: import map, compiled JSX/TS
+  lib/htmlTags.ts      reads the tags of a page in one pass, for any page someone sends
+  lib/compiler.ts      runs esbuild jobs one at a time, and restarts it when one ends it
+  lib/appCheck.ts      finds syntax errors and missing files when an app is saved
   web/sendStored.ts    sends stored bytes, with range requests so video can seek
   web/mcpRoute.ts      MCP transport handler + session map
   web/mermaidViewer.ts standalone fullscreen Mermaid HTML (pan/zoom/export PNG)
@@ -115,6 +123,8 @@ test/                  config / knowledge / pages / markdown / web / tools
 - **`read_page` returns a `hash` of the read range.** Callers should pass it to `edit_lines` as `expected_hash` to detect stale state.
 - **All metadata is in SQLite; raw markdown lives in `data/items/<kid>/<pid>.md`.** The two are kept consistent by `PageStore`.
 - **Image and attachment bytes are content-addressed and shared; a project's files are rows.** `project_files` says which project holds which hash, under what folder and name. A held hash is never cleaned up, so deleting a row, not a page edit, is what lets bytes go.
+- **An app runs with no login, ever.** Its responses and iframes are sandboxed without `allow-same-origin`; adding it would let any app act as whoever opens it. Such a page sends no cookies, so `/app/<id>/<key>/…` is public and the random per-version key is the permission.
+- **A library an app can import stays importable.** URLs under `/app-lib/` carry the major version. To offer a new major, add it beside the old one (an npm alias); removing one breaks every saved app that uses it.
 - **FTS5 (`pages_fts`) is updated synchronously alongside `pages`.** When changing page CRUD, update both.
 - **The `pages_fts` rowid is `pages.id`.** Don't rely on auto-rowid.
 - **Strict TypeScript everywhere.** `npm run typecheck` must pass for both server and client. No `any` in new code; narrow `unknown` properly.
@@ -134,7 +144,7 @@ npm run dev
 # → server on :3939, Vite on :5173 (proxies /api + /mcp to :3939)
 
 # Production build
-npm run build      # → dist/ (server JS) + client/dist/ (static SPA)
+npm run build      # → dist/ (server JS) + client/dist/ (static SPA) + app-lib/ (libraries for apps)
 npm start          # tsx src/index.ts — no watch
 
 # Quality gates

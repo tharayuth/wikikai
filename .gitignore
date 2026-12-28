@@ -4,6 +4,8 @@ node_modules/
 # Build artifacts
 dist/
 client/dist/
+app-lib/
+app-lib.next/
 coverage/
 logs/
 

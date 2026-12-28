@@ -2,6 +2,7 @@ import type { Db } from "./db.js";
 import type { PageStore } from "./pages.js";
 import { extractImageHashesSet, type ImageStore } from "./images.js";
 import { extractFileHashesSet, type FileStore } from "./files.js";
+import { appVersionRefs } from "./appPlacement.js";
 import { TASK_TEXTS, isHeld } from "./filePlacement.js";
 
 /**
@@ -17,7 +18,7 @@ import { TASK_TEXTS, isHeld } from "./filePlacement.js";
  * Instead the row is stamped `orphaned_at`. The stamp is cleared as soon as a
  * live page references the asset again, and the bytes go only once the asset
  * has stayed unreferenced for the whole grace period AND no stored page
- * revision mentions it either.
+ * revision or app version mentions it either.
  *
  * A file that any project holds (`project_files`) counts as referenced for as
  * long as it is listed there. A page that uses a file adds it to its project, so
@@ -63,7 +64,7 @@ interface SweepOptions {
   /** Hashes held by a project, or referenced by live page content, tasks and
    *  their comments (lowercased). */
   liveRefs: Set<string>;
-  /** Hashes referenced by stored revisions. Lazy: only a sweep that actually
+  /** Hashes referenced by stored revisions and app versions. Lazy: only a sweep that actually
    *  has something due pays for the revision scan. */
   revisionRefs: () => Set<string>;
   /** Delete bytes + row for one hash. */
@@ -149,7 +150,7 @@ export function sweepOrphanedAssets(opts: {
       ...pages.allReferencedImageHashes(),
       ...taskRefs(db, extractImageHashesSet),
     ]),
-    revisionRefs: () => pages.allRevisionImageHashes(),
+    revisionRefs: () => new Set([...pages.allRevisionImageHashes(), ...appVersionRefs(db, extractImageHashesSet)]),
     remove: (hash) => images.remove(hash),
     graceMs,
     now,
@@ -163,7 +164,7 @@ export function sweepOrphanedAssets(opts: {
           ...pages.allReferencedFileHashes(),
           ...taskRefs(db, extractFileHashesSet),
         ]),
-        revisionRefs: () => pages.allRevisionFileHashes(),
+        revisionRefs: () => new Set([...pages.allRevisionFileHashes(), ...appVersionRefs(db, extractFileHashesSet)]),
         remove: (hash) => files.remove(hash),
         graceMs,
         now,

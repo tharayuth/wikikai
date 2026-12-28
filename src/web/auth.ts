@@ -2,6 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import type { UserStore, SessionStore, User } from "../store/users.js";
 import type { PermissionStore } from "../store/permissions.js";
 import { withCallContext } from "../lib/callContext.js";
+import { isAppContentPath } from "./appRoutes.js";
 
 const SESSION_COOKIE = "wikikai_session";
 const COOKIE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
@@ -112,6 +113,9 @@ export function requireAuth(opts: AuthOptions) {
       // Attachment downloads: the hash in the path is the credential, and a
       // share-link reader must be able to fetch them too.
       p.startsWith("/file/") ||
+      // An app's files, and the libraries it loads. It runs in a sandbox that sends
+      // no cookie, so the key in the path is the credential. Its link, /app/<id>, is gated.
+      isAppContentPath(p) ||
       // Browsers fetch a manifest without cookies, so a gated one never installs.
       p === "/notes.webmanifest" ||
       p === "/favicon.ico" ||

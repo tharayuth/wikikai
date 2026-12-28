@@ -26,7 +26,10 @@ export function LoginPage(): JSX.Element {
       .unwrap()
       .then(() => {
         const destination = loginDestination(window.location.search, window.location.hash);
-        if (destination) replaceUrl(destination);
+        if (!destination) return;
+        // The server draws these itself, so the portal cannot just change the address.
+        if (/^\/(?:app|mermaid|chart)\//.test(destination)) window.location.replace(destination);
+        else replaceUrl(destination);
       })
       .catch(() => {
         /* error surfaced via RTK Query state below */

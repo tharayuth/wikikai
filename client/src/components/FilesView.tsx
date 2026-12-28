@@ -5,11 +5,14 @@ import {
   portalApi,
   useAddFileFolderMutation,
   useDeleteFileFolderMutation,
+  useDeleteProjectAppMutation,
   useDeleteProjectFileMutation,
   useListProjectFilesQuery,
   useUpdateFileFolderMutation,
+  useUpdateProjectAppMutation,
   useUpdateProjectFileMutation,
   type FileFolder,
+  type ProjectApp,
   type ProjectFile,
 } from "../store/api";
 import { buildFileSearch, buildFolderSearch, currentQueryString, navigateTo } from "../hooks/useHash";
@@ -17,11 +20,14 @@ import { apiErrorMessage } from "../lib/taskBoard";
 import {
   FILE_FILTERS,
   browseFiles,
+  contentsLabel,
   filesBelow,
   fileStem,
   filterCounts,
   folderTrail,
+  isUnusedApp,
   isUnusedFile,
+  type AppRow,
   type FileFilter,
   type FileRow,
   type FileSort,
@@ -30,7 +36,8 @@ import {
 } from "../lib/projectFiles";
 import { droppedFiles, inBatches, uploadProjectFile } from "../lib/uploadFile";
 import { formatBytes } from "../../../src/lib/formatBytes.js";
-import { FileDialog, PageLink, TaskLink } from "./FileDialog";
+import { AppDialog } from "./AppDialog";
+import { AppLink, FileDialog, PageLink, TaskLink } from "./FileDialog";
 import { FileIcon } from "./FileIcon";
 import { FolderPicker, NameDialog } from "./FileForms";
 
@@ -51,18 +58,23 @@ interface Upload {
 interface Selection {
   files: ProjectFile[];
   folders: FileFolder[];
+  apps: ProjectApp[];
 }
+
+const NOTHING: Selection = { files: [], folders: [], apps: [] };
 
 type Form =
   | { kind: "new-folder" }
   | { kind: "rename-file"; file: ProjectFile }
   | { kind: "rename-folder"; folder: FileFolder }
+  | { kind: "rename-app"; app: ProjectApp }
   | { kind: "move"; items: Selection };
 
 interface Props {
   projectId: number;
   folderId: number | null;
   fileId: number | null;
+  appId: number | null;
 }
 
 const countLabel = (n: number): string => `${n.toLocaleString()} file${n === 1 ? "" : "s"}`;
@@ -71,14 +83,14 @@ function openFolder(id: number | null): void {
   navigateTo({ kid: null }, { search: buildFolderSearch(currentQueryString(), id) });
 }
 
-function openFile(id: number | null): void {
-  navigateTo({ kid: null }, { search: buildFileSearch(currentQueryString(), id) });
+function openFile(id: number | null, kind: "file" | "app" = "file"): void {
+  navigateTo({ kid: null }, { search: buildFileSearch(currentQueryString(), id, kind) });
 }
 
 /** A project's files: folders, what documents use, and what was added by hand.
  *  Give it the project as its `key`: a list, a tick or an upload carried over
  *  from another project would act on that project's files. */
-export function FilesView({ projectId, folderId: requestedFolderId, fileId }: Props): JSX.Element {
+export function FilesView({ projectId, folderId: requestedFolderId, fileId, appId }: Props): JSX.Element {
   const dispatch = useAppDispatch();
   const { data, error, isLoading } = useListProjectFilesQuery(projectId);
   const [addFolder] = useAddFileFolderMutation();
@@ -86,46 +98,51 @@ export function FilesView({ projectId, folderId: requestedFolderId, fileId }: Pr
   const [deleteFolder] = useDeleteFileFolderMutation();
   const [updateFile] = useUpdateProjectFileMutation();
   const [deleteFile] = useDeleteProjectFileMutation();
+  const [updateApp] = useUpdateProjectAppMutation();
+  const [deleteApp] = useDeleteProjectAppMutation();
 
   const [filter, setFilter] = useState<FileFilter>("all");
   const [text, setText] = useState("");
   const [sort, setSort] = useState<FileSort>({ key: "name", desc: false });
   const [pickedFiles, setPickedFiles] = useState<ReadonlySet<number>>(new Set());
   const [pickedFolders, setPickedFolders] = useState<ReadonlySet<number>>(new Set());
+  const [pickedApps, setPickedApps] = useState<ReadonlySet<number>>(new Set());
   const [form, setForm] = useState<Form | null>(null);
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const nextUpload = useRef(1);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const tree = useMemo(() => ({ folders: data?.folders ?? [], files: data?.files ?? [] }), [data]);
+  const tree = useMemo(() => ({ folders: data?.folders ?? [], files: data?.files ?? [], apps: data?.apps ?? [] }), [data]);
   const trail = useMemo(() => folderTrail(tree.folders, requestedFolderId), [tree, requestedFolderId]);
   // A link to a folder that is gone shows the top level.
   const folder = trail[trail.length - 1] ?? null;
   const folderId = folder?.id ?? null;
-  const counts = useMemo(() => filterCounts(filesBelow(tree.files, tree.folders, folderId)), [tree, folderId]);
+  const counts = useMemo(
+    () => filterCounts(filesBelow(tree.files, tree.folders, folderId), filesBelow(tree.apps, tree.folders, folderId)),
+    [tree, folderId],
+  );
   const rows = useMemo(() => browseFiles(tree, { folderId, filter, text, sort }), [tree, folderId, filter, text, sort]);
   const canEdit = data?.can_edit ?? false;
   const isDocumentsRoot = folder !== null && folder.locked && folder.knowledge_id === null;
   const canUploadHere = canEdit && !isDocumentsRoot;
 
   // What is ticked must be on screen, or a delete could take more than it shows.
-  useEffect(() => {
-    setPickedFiles(new Set());
-    setPickedFolders(new Set());
-  }, [folderId, filter, text]);
+  useEffect(() => clearPicked(), [folderId, filter, text]);
 
   const picked: Selection = {
     files: rows.files.filter((f) => pickedFiles.has(f.id)),
     folders: rows.folders.filter((f) => pickedFolders.has(f.id)),
+    apps: rows.apps.filter((a) => pickedApps.has(a.id)),
   };
-  const pickedCount = picked.files.length + picked.folders.length;
-  const pickable = rows.files.length + rows.folders.filter((f) => !f.locked).length;
+  const pickedCount = sizeOf(picked);
+  const pickable = rows.files.length + rows.apps.length + rows.folders.filter((f) => !f.locked).length;
 
-  const clearPicked = (): void => {
+  function clearPicked(): void {
     setPickedFiles(new Set());
     setPickedFolders(new Set());
-  };
+    setPickedApps(new Set());
+  }
   const toggle = (set: ReadonlySet<number>, id: number): Set<number> => {
     const next = new Set(set);
     if (!next.delete(id)) next.add(id);
@@ -138,6 +155,7 @@ export function FilesView({ projectId, folderId: requestedFolderId, fileId }: Pr
     }
     setPickedFiles(new Set(rows.files.map((f) => f.id)));
     setPickedFolders(new Set(rows.folders.filter((f) => !f.locked).map((f) => f.id)));
+    setPickedApps(new Set(rows.apps.map((a) => a.id)));
   };
 
   const toast = (message: string, kind: "success" | "error" | "info"): void => {
@@ -149,22 +167,30 @@ export function FilesView({ projectId, folderId: requestedFolderId, fileId }: Pr
     items: Selection,
     done: string,
     failed: string,
-    change: { file: (f: ProjectFile) => Promise<unknown>; folder: (f: FileFolder) => Promise<unknown> },
+    change: {
+      file: (f: ProjectFile) => Promise<unknown>;
+      folder: (f: FileFolder) => Promise<unknown>;
+      app: (a: ProjectApp) => Promise<unknown>;
+    },
   ): Promise<boolean> => {
     const errors: string[] = [];
     let ok = 0;
+    // One kind at a time, apps first: a file an app shows cannot be deleted before it.
     const work = [
-      ...items.folders.map((f) => () => change.folder(f)),
-      ...items.files.map((f) => () => change.file(f)),
+      items.apps.map((a) => () => change.app(a)),
+      items.folders.map((f) => () => change.folder(f)),
+      items.files.map((f) => () => change.file(f)),
     ];
-    await inBatches(work, CONCURRENCY, async (run) => {
-      try {
-        await run();
-        ok++;
-      } catch (e) {
-        errors.push(apiErrorMessage(e, failed));
-      }
-    });
+    for (const kind of work) {
+      await inBatches(kind, CONCURRENCY, async (run) => {
+        try {
+          await run();
+          ok++;
+        } catch (e) {
+          errors.push(apiErrorMessage(e, failed));
+        }
+      });
+    }
     clearPicked();
     if (errors.length === 0) toast(`${done} ${ok} item${ok === 1 ? "" : "s"}`, "success");
     else toast(`${ok > 0 ? `${done} ${ok}. ` : ""}${errors[0]}${errors.length > 1 ? ` (and ${errors.length - 1} more)` : ""}`, "error");
@@ -176,18 +202,25 @@ export function FilesView({ projectId, folderId: requestedFolderId, fileId }: Pr
     void applyToAll(items, "Moved", "Could not move it", {
       file: (f) => updateFile({ id: f.id, projectId, patch: { folder_id: to } }).unwrap(),
       folder: (f) => updateFolder({ id: f.id, projectId, patch: { parent_id: to } }).unwrap(),
+      app: (a) => updateApp({ id: a.id, projectId, patch: { folder_id: to } }).unwrap(),
     });
   };
 
   const remove = async (items: Selection): Promise<boolean> => {
-    const inFolders = items.folders.reduce((n, f) => n + filesBelow(tree.files, tree.folders, f.id).length, 0);
-    const only = items.files.length + items.folders.length === 1 ? items.files[0] ?? items.folders[0] : null;
-    const what = only ? `"${only.name}"` : `${items.files.length + items.folders.length} items`;
-    const inside = inFolders > 0 ? `, with the ${countLabel(inFolders)} inside` : "";
-    if (!window.confirm(`Delete ${what}${inside}? This cannot be undone.`)) return false;
+    const below = (of: readonly { folder_id: number | null }[]): number =>
+      items.folders.reduce((n, f) => n + filesBelow(of, tree.folders, f.id).length, 0);
+    const [filesInside, appsInside] = [below(tree.files), below(tree.apps)];
+    const only = sizeOf(items) === 1 ? [...items.files, ...items.folders, ...items.apps][0] : null;
+    const what = only ? `${items.apps.length === 1 ? "the app " : ""}"${only.name}"` : `${sizeOf(items)} items`;
+    const inside = filesInside + appsInside > 0 ? `, with ${contentsLabel(filesInside, appsInside)} inside` : "";
+    const apps = [...items.apps, ...items.folders.flatMap((f) => filesBelow(tree.apps, tree.folders, f.id))];
+    const elsewhere = apps.reduce((n, app) => n + app.used_by.elsewhere, 0);
+const warning = elsewhere > 0 ? ` Other projects use it too (${elsewhere}), and will no longer show it.` : "";
+    if (!window.confirm(`Delete ${what}${inside}? This cannot be undone.${warning}`)) return false;
     return applyToAll(items, "Deleted", "Could not delete it", {
       file: (f) => deleteFile({ id: f.id, projectId }).unwrap(),
       folder: (f) => deleteFolder({ id: f.id, projectId }).unwrap(),
+      app: (a) => deleteApp({ id: a.id, projectId }).unwrap(),
     });
   };
 
@@ -253,11 +286,11 @@ export function FilesView({ projectId, folderId: requestedFolderId, fileId }: Pr
   if (isLoading || !data) return <p className="task-loading">Loading files…</p>;
 
   const narrowed = filter !== "all" || text.trim() !== "";
-  const empty = rows.folders.length + rows.files.length === 0;
+  const empty = rows.folders.length + rows.apps.length + rows.files.length === 0;
+  const appBytes = tree.apps.reduce((sum, app) => sum + app.size_bytes, 0);
   const sortBy = (key: FileSortKey): void =>
     // Sizes and dates start with the largest and the newest.
     setSort((s) => (s.key === key ? { key, desc: !s.desc } : { key, desc: key !== "name" }));
-
   return (
     <div
       className={`files-view${dragOver ? " drag-over" : ""}`}
@@ -280,7 +313,7 @@ export function FilesView({ projectId, folderId: requestedFolderId, fileId }: Pr
     >
       <div className="files-toolbar">
         <div className="files-totals">
-          <strong>{countLabel(data.totals.count)}</strong> · {formatBytes(data.totals.bytes)}
+          <strong>{contentsLabel(data.totals.count, tree.apps.length)}</strong> · {formatBytes(data.totals.bytes + appBytes)}
         </div>
         <div className="project-segments files-filters" role="group" aria-label="Filter files">
           {FILE_FILTERS.map((f) => (
@@ -347,13 +380,7 @@ export function FilesView({ projectId, folderId: requestedFolderId, fileId }: Pr
               <button
                 type="button"
                 className="file-btn"
-                onClick={() =>
-                  setForm(
-                    picked.files[0]
-                      ? { kind: "rename-file", file: picked.files[0] }
-                      : { kind: "rename-folder", folder: picked.folders[0] },
-                  )
-                }
+                onClick={() => setForm(renameForm(picked))}
               >
                 Rename
               </button>
@@ -372,7 +399,9 @@ export function FilesView({ projectId, folderId: requestedFolderId, fileId }: Pr
           <FileIcon name="folder" size={28} />
           <p>
             {narrowed
-              ? "No files match."
+              ? filter === "app" && tree.apps.length === 0
+                ? "No apps yet. Ask an agent to make one: a mockup, a chart to explore, an interactive explanation."
+                : "No files match."
               : canUploadHere
                 ? "Nothing here yet. Drop files to upload them. Files attached to documents appear by themselves."
                 : "Nothing here yet."}
@@ -413,6 +442,15 @@ export function FilesView({ projectId, folderId: requestedFolderId, fileId }: Pr
                   onPick={() => setPickedFolders((s) => toggle(s, f.id))}
                 />
               ))}
+              {rows.apps.map((a) => (
+                <AppTableRow
+                  key={`a${a.id}`}
+                  app={a}
+                  canEdit={canEdit}
+                  picked={pickedApps.has(a.id)}
+                  onPick={() => setPickedApps((s) => toggle(s, a.id))}
+                />
+              ))}
               {rows.files.map((f) => (
                 <FileTableRow
                   key={f.id}
@@ -434,9 +472,21 @@ export function FilesView({ projectId, folderId: requestedFolderId, fileId }: Pr
           fileId={fileId}
           onClose={() => openFile(null)}
           onRename={(file) => setForm({ kind: "rename-file", file })}
-          onMove={(file) => setForm({ kind: "move", items: { files: [file], folders: [] } })}
+          onMove={(file) => setForm({ kind: "move", items: { ...NOTHING, files: [file] } })}
           onDelete={(file) => {
-            void remove({ files: [file], folders: [] }).then((ok) => ok && openFile(null));
+            void remove({ ...NOTHING, files: [file] }).then((ok) => ok && openFile(null));
+          }}
+        />
+      )}
+      {fileId === null && appId !== null && (
+        <AppDialog
+          key={appId}
+          appId={appId}
+          onClose={() => openFile(null)}
+          onRename={(app) => setForm({ kind: "rename-app", app })}
+          onMove={(app) => setForm({ kind: "move", items: { ...NOTHING, apps: [app] } })}
+          onDelete={(app) => {
+            void remove({ ...NOTHING, apps: [app] }).then((ok) => ok && openFile(null));
           }}
         />
       )}
@@ -460,6 +510,17 @@ export function FilesView({ projectId, folderId: requestedFolderId, fileId }: Pr
           onClose={() => setForm(null)}
         />
       )}
+      {form?.kind === "rename-app" && (
+        <NameDialog
+          title="Rename app"
+          initial={form.app.name}
+          action="Rename"
+          onSubmit={(name) =>
+            tried(updateApp({ id: form.app.id, projectId, patch: { name } }).unwrap(), "Could not rename the app")
+          }
+          onClose={() => setForm(null)}
+        />
+      )}
       {form?.kind === "rename-folder" && (
         <NameDialog
           title="Rename folder"
@@ -476,6 +537,7 @@ export function FilesView({ projectId, folderId: requestedFolderId, fileId }: Pr
           title={moveTitle(form.items)}
           folders={tree.folders}
           movingFolders={form.items.folders.map((f) => f.id)}
+          movingApps={form.items.apps.length > 0}
           currentId={sharedPlace(form.items)}
           onPick={(to) => move(form.items, to)}
           onClose={() => setForm(null)}
@@ -485,14 +547,25 @@ export function FilesView({ projectId, folderId: requestedFolderId, fileId }: Pr
   );
 }
 
-function moveTitle({ files, folders }: Selection): string {
-  const all = [...folders, ...files];
+function sizeOf({ files, folders, apps }: Selection): number {
+  return files.length + folders.length + apps.length;
+}
+
+/** The form that renames the one thing selected. */
+function renameForm({ files, folders, apps }: Selection): Form {
+  if (files[0]) return { kind: "rename-file", file: files[0] };
+  return apps[0] ? { kind: "rename-app", app: apps[0] } : { kind: "rename-folder", folder: folders[0] };
+}
+
+function moveTitle(items: Selection): string {
+  const all = [...items.folders, ...items.files, ...items.apps];
   return all.length === 1 ? `Move "${all[0].name}" to` : `Move ${all.length} items to`;
 }
 
 /** The folder every item is in, or undefined when they are in different ones. */
-function sharedPlace({ files, folders }: Selection): number | null | undefined {
-  const places = new Set([...files.map((f) => f.folder_id), ...folders.map((f) => f.parent_id)]);
+function sharedPlace({ files, folders, apps }: Selection): number | null | undefined {
+  const places = new Set([...files, ...apps].map((f) => f.folder_id));
+  for (const f of folders) places.add(f.parent_id);
   return places.size === 1 ? [...places][0] : undefined;
 }
 
@@ -539,11 +612,49 @@ function FolderTableRow({ folder, canEdit, picked, onPick }: RowProps & { folder
         </button>
       </td>
       <td className="files-size">{folder.count > 0 ? formatBytes(folder.bytes) : "–"}</td>
-      <td className="files-added">{folder.count > 0 ? countLabel(folder.count) : "empty"}</td>
+      <td className="files-added">{folder.count > 0 ? `${folder.count.toLocaleString()} item${folder.count === 1 ? "" : "s"}` : "empty"}</td>
       <td className="files-uses">
         {folder.knowledge_id !== null && (
           <PageLink knowledgeId={folder.knowledge_id}>&amp;{folder.knowledge_id}</PageLink>
         )}
+      </td>
+    </tr>
+  );
+}
+
+function AppTableRow({ app, canEdit, picked, onPick }: RowProps & { app: AppRow }): JSX.Element {
+  const { documents, tasks, elsewhere } = app.used_by;
+  const uses = [
+    ...documents.map((id) => <PageLink key={`d${id}`} knowledgeId={id}>&amp;{id}</PageLink>),
+    ...tasks.map((id) => <TaskLink key={`t${id}`} projectId={app.project_id} taskId={id}>T{id}</TaskLink>),
+  ];
+  const hidden = Math.max(0, uses.length - ROW_USES) + elsewhere;
+  return (
+    <tr className={picked ? "picked" : undefined}>
+      {canEdit && (
+        <td className="files-tick">
+          <input type="checkbox" aria-label={`Select app ${app.name}`} checked={picked} onChange={onPick} />
+        </td>
+      )}
+      <td className="files-name">
+        <button type="button" onClick={() => openFile(app.id, "app")}>
+          <span className="files-thumb"><FileIcon name="app" size={22} /></span>
+          <span className="files-label">
+            {app.name}
+            {(app.where || app.description) && <small>{app.where || app.description}</small>}
+          </span>
+        </button>
+      </td>
+      <td className="files-size">{formatBytes(app.size_bytes)}</td>
+      <td
+        className="files-added"
+        title={`${new Date(app.created_at).toLocaleString()}. Version ${app.version}, ${new Date(app.updated_at).toLocaleString()}`}
+      >
+        {new Date(app.created_at).toLocaleDateString("sv-SE")}
+      </td>
+      <td className="files-uses">
+        {isUnusedApp(app) ? <span className="file-unused">Unused</span> : uses.slice(0, ROW_USES)}
+        {hidden > 0 && <span className="files-more">+{hidden}</span>}
       </td>
     </tr>
   );
@@ -556,10 +667,11 @@ function FileTableRow({
   picked,
   onPick,
 }: RowProps & { file: FileRow; projectId: number }): JSX.Element {
-  const { documents, tasks } = file.used_by;
+  const { documents, tasks, apps } = file.used_by;
   const uses = [
     ...documents.map((id) => <PageLink key={`d${id}`} knowledgeId={id}>&amp;{id}</PageLink>),
     ...tasks.map((id) => <TaskLink key={`t${id}`} projectId={projectId} taskId={id}>T{id}</TaskLink>),
+    ...apps.map((id) => <AppLink key={`a${id}`} projectId={projectId} appId={id}>app {id}</AppLink>),
   ];
   return (
     <tr className={picked ? "picked" : undefined}>

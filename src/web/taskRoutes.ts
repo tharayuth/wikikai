@@ -1,7 +1,7 @@
 import type { Express, NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import { ForbiddenError, assertProjectAccess, type AccessLevel } from "../lib/permissions.js";
-import { renderMarkdown } from "../render/markdown.js";
+import { renderMarkdown, type RenderOptions } from "../render/markdown.js";
 import type { PermissionStore } from "../store/permissions.js";
 import {
   BoardItemNotFoundError,
@@ -19,6 +19,8 @@ export interface TaskRouteOptions {
   tasks: TaskStore;
   permissions: PermissionStore;
   aclEnabled: boolean;
+  /** How to render for whoever is asking. */
+  forReader?: (req: Request) => RenderOptions;
 }
 
 // Shapes only. Limits and meaning are enforced by TaskStore, the one place
@@ -144,7 +146,7 @@ export function attachTaskRoutes(app: Express, opts: TaskRouteOptions): void {
     const editor = canEdit(req, project);
     return {
       ...comment,
-      html: await renderMarkdown(comment.body),
+      html: await renderMarkdown(comment.body, opts.forReader?.(req)),
       can_edit: editor && isAuthor(req, comment),
       can_delete: editor && (isAuthor(req, comment) || req.user?.is_admin === true),
     };
@@ -343,7 +345,7 @@ export function attachTaskRoutes(app: Express, opts: TaskRouteOptions): void {
     try {
       const id = parseId(req.params.id);
       gate(req, projectOfTask(id), "view");
-      const html = await renderMarkdown(tasks.get(id)?.description ?? "");
+      const html = await renderMarkdown(tasks.get(id)?.description ?? "", opts.forReader?.(req));
       // Same header as sendPageHtml in app.ts: a proxy must not rewrite the body.
       res.set("Cache-Control", "no-transform").type("text/html").send(html);
     } catch (e) {

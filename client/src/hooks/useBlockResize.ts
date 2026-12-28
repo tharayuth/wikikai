@@ -8,7 +8,7 @@ const MIN_H = 80;
 const MAX_H = 1600;
 
 /**
- * Drag-to-resize for diagram blocks, the counterpart of `useImageResize`.
+ * Drag-to-resize for diagrams and apps, the counterpart of `useImageResize`.
  *
  * A bottom-edge handle sets the block's height and the diagram scales to
  * it; double-clicking the handle restores the natural size. The chosen
@@ -36,7 +36,7 @@ export function useBlockResize(
 
     const blocks = Array.from(
       root.querySelectorAll<HTMLElement>(
-        ".rich-block-mermaid[data-block-id]",
+        ".rich-block-mermaid[data-block-id], .app-embed[data-block-id]",
       ),
     ).filter((el) => !el.querySelector(":scope > .block-resize-handle"));
 
@@ -115,9 +115,9 @@ export function useBlockResize(
         // The wrapper opens the fullscreen viewer on click; the handle must
         // not count as one.
         e.stopPropagation();
-        // Measure the diagram box, not the wrapper — the wrapper also holds
+        // Measure the diagram or the app, not the wrapper — the wrapper also holds
         // the caption, which must not creep into the height on every drag.
-        const box = block.querySelector("pre.mermaid") ?? block;
+        const box = block.querySelector("pre.mermaid, .app-frame") ?? block;
         const h = Math.round(box.getBoundingClientRect().height);
         drag = { block, blockId, startY: e.clientY, startH: h, finalH: h };
         // Height is the only axis here, and it is the diagram box that

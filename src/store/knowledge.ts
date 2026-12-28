@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import type { Db } from "./db.js";
 import { emitEvent } from "../lib/events.js";
 import { UnknownProjectIconError, findProjectIcon } from "../lib/projectIcons.js";
+import { carryApps, placeAppFiles } from "./appPlacement.js";
 import {
   ProjectHasFilesError,
   carryDocumentFiles,
@@ -176,11 +177,13 @@ export class KnowledgeStore {
       )
       .get(trimmed) as { milestones: number };
     if (milestones > 0) throw new ProjectHasMilestonesError(trimmed, milestones);
-    const { files } = this.db
+    const { files } = (this.db
       .prepare(
-        `SELECT COUNT(*) AS files FROM project_files f JOIN projects p ON p.id = f.project_id WHERE p.name = ?`,
+        `SELECT (SELECT COUNT(*) FROM project_files WHERE project_id = p.id)
+              + (SELECT COUNT(*) FROM apps WHERE project_id = p.id) AS files
+         FROM projects p WHERE p.name = ?`,
       )
-      .get(trimmed) as { files: number };
+      .get(trimmed) ?? { files: 0 }) as { files: number };
     if (files > 0) throw new ProjectHasFilesError(trimmed, files);
     const r = this.db.prepare(`DELETE FROM projects WHERE name = ?`).run(trimmed);
     return { name: trimmed, removed: r.changes > 0 };
@@ -384,7 +387,12 @@ export class KnowledgeStore {
       // immediately too.
       if (patch.project !== undefined) {
         this.ensureProjectRegistered(patch.project.trim(), now);
-        if (patch.project.trim() !== existing.project) carryDocumentFiles(this.db, id);
+        if (patch.project.trim() !== existing.project) {
+          // Apps first: a file only they use goes with them.
+          const apps = carryApps(this.db, { knowledgeId: id }, existing.project);
+          carryDocumentFiles(this.db, id);
+          placeAppFiles(this.db, apps);
+        }
       }
       if (patch.title !== undefined) renameDocumentFolders(this.db, id);
     })();

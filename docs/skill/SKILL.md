@@ -106,6 +106,17 @@ A note is a short text or checklist on a project's Notes tab, written `N12`. Use
 - `edit_note({ note_id, expected_version?, title?, body?, items?, labels?, pinned?, archived?, trashed? })` — changing the title, body, items or labels needs `expected_version`; `STALE` means someone changed the note, so read it again. `items` replaces the whole list, so send every item and keep each `id`. `trashed: true` moves it to the trash and `false` restores it.
 - Permanent delete and colour are portal-only. These tools do not take `user_prompt`.
 
+### Apps
+An app is a set of HTML, JS and CSS files kept in a project's Files. It has a fixed link (`/app/12`) and runs right in a page, public share pages included. Make one when the reader should do something: click through a mockup, move a slider, explore a chart, walk through an animated explanation. For a plain chart, diagram or table, the fences below are lighter and can be searched and edited block by block.
+
+- **Read `get_example({ type: "app" })` before the first one.** It has the built-in libraries (ECharts, D3, Mermaid, React, React Flow, Tailwind), what the sandbox blocks, and templates.
+- `add_app({ project, name, files: [{ path, content }], description?, folder? })` — `index.html` opens. Returns `url`, a `fence` to paste into a page, and `problems` (syntax errors, missing files, unknown libraries). It is saved even with problems, so fix them with `edit_app`.
+- `read_app({ id, path?, line_start?, line_end?, version? })` — without `path`: details, file list and versions.
+- `edit_app({ id, replace?, write?, remove?, restore?, note?, … })` — send only what changes: `replace: [{ path, find, replace }]` for exact text, `write` for whole files. One call is one version, so put related changes together. Pages that show the app move to the new version by themselves.
+- To find one: `list_files({ project })` lists apps too. Change the app the user means instead of adding a copy of it.
+- No storage and no WikiKai data: what a reader types is gone on reload. Anyone who can open a page with an app can read all its files, so never put a secret in one.
+- Deleting apps is portal-only.
+
 ### Project files
 Every project has a Files tab. An image or attachment joins it when a page or task of the project uses it: a page's under `Documents/&<id> <title>/`, a task's at the top level. A file can also be kept there on its own.
 
@@ -226,6 +237,7 @@ Pick by intent:
 | A password / token / key that belongs with the doc | ```secret via `seal_secret` — ciphertext in the page, never the value |
 | Single image inline / in prose / in a table cell | plain markdown `![alt](src "WxH")` (has drag-resize + click-lightbox) |
 | Decision matrix with row/col colors, gradient cards, badges, custom `<details>`, inline SVG, iframe | ```html-embed (last resort) |
+| Something the reader uses: a clickable mockup, a calculator, a chart with controls | ```app via `add_app` |
 
 ### Fence catalog
 
@@ -237,6 +249,7 @@ Pick by intent:
 ```html-embed        — raw HTML for flexible content (richer tables with row colors / col-span / sticky headers, custom card/grid layouts, inline SVG, iframes, <details>). <script> tags are inert by design. **Last resort** — see block-choice rule above
 ```images            — multi-image GALLERY only (4+ side-by-side thumbnails as a uniform grid). For a single image, use plain markdown `![alt](src "WxH")` instead — it now has drag-to-resize + click-to-lightbox, so it covers the same use case with less syntax
 ```file              — attachment card (name · size · type · description · View · Download). Get the fence from `add_file`
+```app               — a running app: { "src": "/app/12", "height": 480 }. Get the fence from `add_app`
 ```secret            — encrypted credential (🔒 button; reader types the key, decrypts in the browser). Get the fence from `seal_secret`
 ```typescript / etc  — code blocks with Shiki highlight
 

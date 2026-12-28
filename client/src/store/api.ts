@@ -180,7 +180,7 @@ export interface ActivityLogEntry {
   source: "mcp" | "web";
   tool_name: string | null;
   action: "add" | "edit" | "delete" | "reorder" | "toggle" | "caption" | "upload" | "resize";
-  target: "knowledge" | "page" | "block" | "image" | "task" | "board_task" | "task_comment" | "board_module" | "board_column" | "note" | "milestone" | "file";
+  target: "knowledge" | "page" | "block" | "image" | "task" | "board_task" | "task_comment" | "board_module" | "board_column" | "note" | "milestone" | "file" | "app";
   knowledge_id: number | null;
   knowledge_title: string | null;
   page_id: number | null;
@@ -356,7 +356,23 @@ export interface ProjectFile {
   src: string;
   added_by: string | null;
   created_at: string;
-  used_by: { documents: number[]; pages: number[]; tasks: number[] };
+  used_by: { documents: number[]; pages: number[]; tasks: number[]; apps: number[] };
+}
+
+/** A small web app: a set of files opened as one thing at `/app/<id>`. */
+export interface ProjectApp {
+  id: number;
+  project_id: number;
+  folder_id: number | null;
+  name: string;
+  description: string | null;
+  version: number;
+  file_count: number;
+  size_bytes: number;
+  added_by: string | null;
+  created_at: string;
+  updated_at: string;
+  used_by: { documents: number[]; pages: number[]; tasks: number[]; elsewhere: number };
 }
 
 export interface FileCount {
@@ -368,6 +384,7 @@ export interface ProjectFileTree {
   can_edit: boolean;
   folders: FileFolder[];
   files: ProjectFile[];
+  apps: ProjectApp[];
   totals: FileCount & { by_type: Record<FileType, FileCount>; unused: FileCount };
 }
 
@@ -376,16 +393,32 @@ export interface ProjectFileInfo extends ProjectFile {
   path: string;
   /** Relative to the server's data directory. */
   storage_path: string;
-  used_in: {
-    pages: {
-      page_id: number;
-      page_title: string;
-      knowledge_id: number;
-      knowledge_title: string;
-      archived: boolean;
-    }[];
-    tasks: { id: number; title: string }[];
-  };
+  used_in: UsedIn & { apps: { id: number; name: string }[] };
+}
+
+export interface UsedIn {
+  pages: {
+    page_id: number;
+    page_title: string;
+    knowledge_id: number;
+    knowledge_title: string;
+    archived: boolean;
+  }[];
+  tasks: { id: number; title: string }[];
+}
+
+export interface ProjectAppInfo extends ProjectApp {
+  /** Path of its folder, empty at the top level. */
+  folder: string;
+  /** The link people use. */
+  url: string;
+  /** Where the current version runs. */
+  view_url: string;
+  files: { path: string; size_bytes: number }[];
+  /** Newest first. */
+  versions: { version: number; note: string | null; by: string | null; created_at: string }[];
+  /** `elsewhere` counts pages and tasks of other projects. */
+  used_in: UsedIn & { elsewhere: number };
 }
 
 // ─── Notes ───
@@ -1110,6 +1143,30 @@ export const portalApi = createApi({
       ],
     }),
 
+    getProjectApp: builder.query<{ can_edit: boolean; app: ProjectAppInfo }, number>({
+      query: (id) => `apps/${id}`,
+      providesTags: (_r, _e, id) => [{ type: "ProjectFile", id: `app-${id}` }],
+    }),
+
+    updateProjectApp: builder.mutation<
+      ProjectAppInfo,
+      { id: number; projectId: number; patch: { name?: string; folder_id?: number | null; restore?: number } }
+    >({
+      query: ({ id, patch }) => ({ url: `apps/${id}`, method: "PATCH", body: patch }),
+      invalidatesTags: (_r, _e, arg) => [
+        { type: "ProjectFiles", id: arg.projectId },
+        { type: "ProjectFile", id: `app-${arg.id}` },
+      ],
+    }),
+
+    deleteProjectApp: builder.mutation<{ deleted: boolean }, { id: number; projectId: number }>({
+      query: ({ id }) => ({ url: `apps/${id}`, method: "DELETE" }),
+      invalidatesTags: (_r, _e, arg) => [
+        { type: "ProjectFiles", id: arg.projectId },
+        { type: "Projects", id: "LIST" },
+      ],
+    }),
+
     addFileFolder: builder.mutation<FileFolder, { projectId: number; parentId: number | null; name: string }>({
       query: ({ projectId, parentId, name }) => ({
         url: `projects/${projectId}/folders`,
@@ -1567,6 +1624,9 @@ export const {
   useGetProjectFileQuery,
   useUpdateProjectFileMutation,
   useDeleteProjectFileMutation,
+  useGetProjectAppQuery,
+  useUpdateProjectAppMutation,
+  useDeleteProjectAppMutation,
   useAddFileFolderMutation,
   useUpdateFileFolderMutation,
   useDeleteFileFolderMutation,

@@ -22,7 +22,7 @@ import { NO_FILTER, selectedModuleId, type TaskFilter } from "../lib/taskBoard";
 
 /** The active project panel. Navigation is rendered by the surrounding header. */
 export function ProjectView({ location }: { location: CalendarLocation }): JSX.Element {
-  const { projectId, month, view, taskId, moduleId, noteId, folderId, fileId } = location;
+  const { projectId, month, view, taskId, moduleId, noteId, folderId, fileId, appId } = location;
   const [filter, setFilter] = useState<TaskFilter>(NO_FILTER);
   const modulesQuery = useListProjectModulesQuery(projectId);
   const tasksQuery = useListProjectTasksQuery({ projectId });
@@ -103,7 +103,7 @@ export function ProjectView({ location }: { location: CalendarLocation }): JSX.E
         <GanttView projectId={projectId} moduleId={selectedId} filter={filter} onOpenTask={openTask} />
       )}
       {view === "notes" && <NotesView projectId={projectId} noteId={noteId} onOpenNote={openNote} />}
-      {view === "files" && <FilesView key={projectId} projectId={projectId} folderId={folderId} fileId={fileId} />}
+      {view === "files" && <FilesView key={projectId} projectId={projectId} folderId={folderId} fileId={fileId} appId={appId} />}
       {taskId != null && <TaskModal key={taskId} projectId={projectId} taskId={taskId} onClose={closeTask} />}
     </section>
   );

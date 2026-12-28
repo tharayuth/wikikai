@@ -5,8 +5,9 @@ import { parseSecretEnvelope } from "../lib/secret.js";
 import { parseAnnotation } from "../lib/blockAnnotation.js";
 import anchor from "markdown-it-anchor";
 import { createHighlighter, type Highlighter } from "shiki";
-import { fileViewHref } from "../lib/fileView.js";
+import { PAGE_SANDBOX, fileViewHref } from "../lib/fileView.js";
 import { formatBytes } from "../lib/formatBytes.js";
+import type { AppEmbed } from "../store/apps.js";
 
 const SHIKI_LANGS = [
   "javascript",
@@ -70,7 +71,7 @@ function slugify(text: string): string {
     .replace(/^-|-$/g, "");
 }
 
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -438,6 +439,44 @@ function renderFileBlock(
   return `<div class="file-block"${blockIdAttr(blockId)}>${cards}${blockCaption(caption)}${blockBadge(blockId)}</div>`;
 }
 
+const APP_HEIGHT = { min: 120, max: 1600, default: 480 };
+
+/** An app, running. The response sandboxes itself as well (see appRoutes.ts). */
+export function appFrame(app: { name: string; src: string }): string {
+  return (
+    `<iframe class="app-frame" src="${escapeAttr(app.src)}" title="${escapeAttr(app.name)}" loading="lazy"` +
+    ` sandbox="${PAGE_SANDBOX}" allow="fullscreen; clipboard-write"></iframe>`
+  );
+}
+
+function renderApp(
+  jsonText: string,
+  find: RenderOptions["app"],
+  blockId: number | null,
+  caption: string | null,
+  draggedHeight: number | null,
+): string {
+  let item: { src?: unknown; height?: unknown } | null;
+  try {
+    item = JSON.parse(jsonText) as typeof item;
+  } catch (e) {
+    return `<div class="render-error">app error: ${escapeHtml((e as Error).message)}</div>`;
+  }
+  const id = typeof item?.src === "string" ? /^\/app\/(\d+)$/.exec(item.src)?.[1] : undefined;
+  if (id === undefined) return `<div class="render-error">app error: src must be an app's link, such as /app/12</div>`;
+
+  const asked = typeof item?.height === "number" ? item.height : APP_HEIGHT.default;
+  const height = draggedHeight ?? Math.round(Math.min(APP_HEIGHT.max, Math.max(APP_HEIGHT.min, asked)));
+  const app = find?.(Number(id));
+  const body = app
+    ? `${appFrame(app)}<div class="app-bar"><span>${escapeHtml(app.name)}</span>` +
+      `<a href="${escapeAttr(app.href)}" target="_blank" rel="noopener">Open ↗</a></div>`
+    : find
+      ? `<div class="app-missing">This app is not available here.</div>`
+      : `<div class="app-missing"><a href="/app/${id}" target="_blank" rel="noopener">Open app ${id} ↗</a></div>`;
+  return `<div class="app-embed"${blockIdAttr(blockId)} style="--block-h:${height}px">${body}${blockCaption(caption)}${blockBadge(blockId)}</div>`;
+}
+
 function renderChartGrid(
   jsonText: string,
   blockId: number | null = null,
@@ -566,6 +605,9 @@ function renderSecretBlock(raw: string, blockId: number | null, caption: string 
     }
     if (info === "file") {
       return renderFileBlock(token.content, blockId, caption) + "\n";
+    }
+    if (info === "app") {
+      return renderApp(token.content, (env as RenderEnv | undefined)?.app, blockId, caption, height) + "\n";
     }
     if (info === "secret") {
       return renderSecretBlock(token.content, blockId, caption) + "\n";
@@ -1003,10 +1045,21 @@ function renderSecretBlock(raw: string, blockId: number | null, caption: string 
  * Extract optional w/h constraints from an image title.
  * Returns null if the title carries no size hint.
  */
-export async function renderMarkdown(source: string): Promise<string> {
+export async function renderMarkdown(source: string, opts: RenderOptions = {}): Promise<string> {
   const highlighter = await getHighlighter();
   const md = buildMd(highlighter);
-  return md.render(source, { sourceSelection: true });
+  const env: RenderEnv = { sourceSelection: true, app: opts.app };
+  return md.render(source, env);
+}
+
+export interface RenderOptions {
+  /** Find an app this reader may see. Without it, an app shows as a link. */
+  app?: (id: number) => AppEmbed | null;
+}
+
+interface RenderEnv {
+  sourceSelection: boolean;
+  app: RenderOptions["app"];
 }
 
 export interface TocEntry {

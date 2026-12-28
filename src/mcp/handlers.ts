@@ -32,6 +32,18 @@ import {
 } from "../store/tasks.js";
 import type { BoardInstructions } from "../store/taskModules.js";
 import { NOTE_STATES, NoteStore, type Note } from "../store/notes.js";
+import { checkApp } from "../lib/appCheck.js";
+import { textOf } from "../lib/appFiles.js";
+import {
+  APP_MAX_FILES,
+  AppStore,
+  appUrl,
+  assertAppSize,
+  assertFileSize,
+  type AppFileEntry,
+  type AppInfo,
+  type AppRow,
+} from "../store/apps.js";
 import { FILE_TYPES, ProjectFileStore, type FileType, type ProjectFile } from "../store/projectFiles.js";
 import { getCallContext } from "../lib/callContext.js";
 import { assertProjectAccess } from "../lib/permissions.js";
@@ -332,7 +344,7 @@ const USER_PROMPT_EDIT_NOTE =
 
 const PAGE_CONTENT_NOTE = [
   "Page markdown (GFM). Fences that render specially:",
-  "```mermaid diagram · ```chart / ```chart-grid (Chart.js) · ```stats KPI cards · ```steps numbered steps · ```images grid · ```file (from add_file) · ```secret (from seal_secret) · ```html-embed raw HTML, only when nothing else fits (its inline styles cost tokens).",
+  "```mermaid diagram · ```chart / ```chart-grid (Chart.js) · ```stats KPI cards · ```steps numbered steps · ```images grid · ```file (from add_file) · ```app a running app (from add_app) · ```secret (from seal_secret) · ```html-embed raw HTML, only when nothing else fits (its inline styles cost tokens).",
   "stats, steps, chart, chart-grid and images take a JSON body. Anything else still saves but renders as a red error box that reading the page back won't reveal:",
   'stats `[{"num":"1,247","label":"Users","color":"green"}]` (color: purple|blue|green|amber|red|cyan) · steps `[{"title":"…","body":"markdown"}]` · chart `{"type":"bar","data":{"labels":[…],"datasets":[…]}}` · chart-grid `[<chart>,…]` · images `[{"src":"/img/…","alt":"…","caption":"…"}]`.',
   "Use plain markdown tables for tabular data; the table tools work on them.",
@@ -609,9 +621,9 @@ export const GetUploadUrlSchema = z.object(PLACE_FIELDS);
 export const ListFilesSchema = z.object({
   project: z.string(),
   folder: z.string().optional().describe("Path; includes folders below it."),
-  type: z.enum(FILE_TYPES).optional(),
+  type: z.enum([...FILE_TYPES, "app"]).optional(),
   query: z.string().optional().describe("Text in the path."),
-  unused: z.boolean().optional().describe("true: only files no page or task uses."),
+  unused: z.boolean().optional().describe("true: only what nothing uses."),
   limit: z.number().int().min(1).max(500).optional().describe("Default 100."),
 });
 
@@ -619,6 +631,45 @@ export const EditFileSchema = z.object({
   id: z.number().int().positive().describe("From list_files, or an upload's `file_id`."),
   name: z.string().optional().describe("The extension always stays."),
   folder: z.string().max(1000).optional().describe("Path, made if missing; `\"\"` is the top level."),
+});
+
+const APP_FILES_NOTE =
+  "`content`, or `from`: the `src` of an upload, for a file already on your machine.";
+
+const AppFileSchema = z
+  .object({ path: z.string(), content: z.string().optional(), from: z.string().optional() })
+  .refine((f) => (f.content === undefined) !== (f.from === undefined), "give each file either `content` or `from`");
+
+export const AddAppSchema = z.object({
+  project: z.string(),
+  name: z.string(),
+  description: z.string().max(1000).optional().describe("One line: what it shows."),
+  folder: z.string().max(1000).optional().describe("Path in the project's Files."),
+  files: z.array(AppFileSchema).min(1).max(APP_MAX_FILES).describe(`Include index.html, which is what opens. ${APP_FILES_NOTE}`),
+});
+
+export const ReadAppSchema = z.object({
+  id: z.number().int().positive(),
+  path: z.string().optional().describe("Read this file. Unset: the app's details, file list and versions."),
+  line_start: z.number().int().min(1).optional(),
+  line_end: z.number().int().min(1).optional(),
+  version: z.number().int().positive().optional().describe("Default: the current one."),
+});
+
+export const EditAppSchema = z.object({
+  id: z.number().int().positive(),
+  replace: z
+    .array(z.object({ path: z.string(), find: z.string(), replace: z.string(), all: z.boolean().optional() }))
+    .max(APP_MAX_FILES)
+    .optional()
+    .describe("Exact text, found once in the file unless `all`."),
+  write: z.array(AppFileSchema).max(APP_MAX_FILES).optional().describe(`Files to add or overwrite. ${APP_FILES_NOTE}`),
+  remove: z.array(z.string()).optional().describe("Paths."),
+  restore: z.number().int().positive().optional().describe("Go back to this version's files."),
+  note: z.string().max(500).optional().describe("What changed, for the list of versions."),
+  name: z.string().optional(),
+  description: z.string().max(1000).optional(),
+  folder: z.string().max(1000).optional().describe("Path; `\"\"` is the top level."),
 });
 
 export const SealSecretSchema = z.object({
@@ -1030,8 +1081,31 @@ export interface FileListEntry {
   type: FileType;
   size_bytes: number;
   src: string;
+  used_by: { pages: number[]; tasks: number[]; apps: number[] };
+  url: string;
+}
+
+export interface AppListEntry {
+  id: number;
+  path: string;
+  description: string | null;
+  version: number;
+  size_bytes: number;
   used_by: { pages: number[]; tasks: number[] };
   url: string;
+}
+
+/** An app after it was saved. */
+export interface AppResult {
+  id: number;
+  name: string;
+  version: number;
+  url: string;
+  /** Ready to paste into a page. */
+  fence: string;
+  files: AppFileEntry[];
+  /** What would stop it from working. Empty when nothing was found. */
+  problems: string[];
 }
 
 /** Where an upload landed in the project's Files, when one was named. */
@@ -1040,6 +1114,21 @@ interface PlacedFile {
   path?: string;
   /** The project already had this content, so `path` is where it was. */
   existing?: true;
+}
+
+export type AppDetails = Pick<AppInfo, "id" | "name" | "description" | "folder" | "version" | "files" | "versions" | "used_in"> & {
+  project: string;
+  url: string;
+};
+
+export interface AppFileText {
+  id: number;
+  path: string;
+  version: number;
+  total_lines: number;
+  line_start: number;
+  line_end: number;
+  content: string;
 }
 
 export type TaskResult = Task & { url: string };
@@ -1120,6 +1209,9 @@ export type ToolInputs = {
   get_upload_url: z.infer<typeof GetUploadUrlSchema>;
   list_files: z.infer<typeof ListFilesSchema>;
   edit_file: z.infer<typeof EditFileSchema>;
+  add_app: z.infer<typeof AddAppSchema>;
+  read_app: z.infer<typeof ReadAppSchema>;
+  edit_app: z.infer<typeof EditAppSchema>;
   get_example: z.infer<typeof GetExampleSchema>;
   get_prompt_log: z.infer<typeof GetPromptLogSchema>;
   toggle_task: z.infer<typeof ToggleTaskSchema>;
@@ -1540,9 +1632,16 @@ export interface ToolHandlers {
     total: number;
     total_bytes: number;
     files: FileListEntry[];
+    /** Left out when there are none. */
+    total_apps?: number;
+    apps?: AppListEntry[];
   }>;
 
   edit_file(input: ToolInputs["edit_file"]): Promise<FileListEntry>;
+
+  add_app(input: ToolInputs["add_app"]): Promise<AppResult>;
+  read_app(input: ToolInputs["read_app"]): Promise<AppDetails | AppFileText>;
+  edit_app(input: ToolInputs["edit_app"]): Promise<AppResult>;
 
   seal_secret(input: ToolInputs["seal_secret"]): Promise<{
     /** Ready-to-paste ```secret block. */
@@ -1832,9 +1931,42 @@ export function buildToolHandlers(
     type: file.type,
     size_bytes: file.size_bytes,
     src: file.src,
-    used_by: { pages: file.used_by.pages, tasks: file.used_by.tasks },
+    used_by: { pages: file.used_by.pages, tasks: file.used_by.tasks, apps: file.used_by.apps },
     url: `${ctx.publicBaseUrl.replace(/\/$/, "")}/?calendar=${projectId}&view=files&file=${file.id}`,
   });
+  const apps = new AppStore(db, activityLog, projectFiles);
+  const requireApp = (id: number, gate: (project: string | undefined) => void): AppRow => {
+    const app = apps.get(id);
+    if (!app) throw new Error(`app ${id} not found`);
+    gate(projectFiles.getProject(app.project_id)?.name);
+    return app;
+  };
+  const appLink = (id: number): string => `${ctx.publicBaseUrl.replace(/\/$/, "")}${appUrl(id)}`;
+  /** The bytes of files given as text or as an upload. */
+  const appFiles = (given: { path: string; content?: string; from?: string }[]): { path: string; content: Buffer }[] => {
+    let total = 0;
+    return given.map(({ path: file, content, from }) => {
+      if (content !== undefined) return { path: file, content: Buffer.from(content) };
+      const src = from!.replace(ctx.publicBaseUrl.replace(/\/$/, ""), "");
+      const image = images.getBySrc(src);
+      const stored = image ?? files?.getBySrc(src);
+      if (!stored) throw new Error(`\`from\` of ${file} is not a stored file: ${from}`);
+      // Before reading them: an upload can be far larger than an app may be.
+      assertFileSize(file, stored.size_bytes);
+      assertAppSize((total += stored.size_bytes));
+      return { path: file, content: fs.readFileSync((image ? images : files!).filePath(stored.hash, stored.ext)) };
+    });
+  };
+  const appResult = async (app: AppInfo): Promise<AppResult> => ({
+    id: app.id,
+    name: app.name,
+    version: app.version,
+    url: appLink(app.id),
+    fence: "```app\n" + JSON.stringify({ src: app.url, height: 480 }) + "\n```",
+    files: app.files,
+    problems: await checkApp(apps.contents(app.id)),
+  });
+
   /** Where `project` and `folder` point, refused now rather than after the bytes are sent. */
   const resolvePlace = (project: string | undefined, folder: string | undefined): UploadPlace | null => {
     if (project === undefined) {
@@ -3085,15 +3217,85 @@ export function buildToolHandlers(
     },
 
     async list_files(input) {
-      const { project: name, limit, ...filter } = ListFilesSchema.parse(input);
+      const { project: name, limit, type, ...filter } = ListFilesSchema.parse(input);
       gateReadByProject(name);
       const project = tasks.ensureProject(name);
-      const found = projectFiles.search(project.id, filter);
+      const found = type === "app" ? [] : projectFiles.search(project.id, { ...filter, type });
+      const foundApps = type === undefined || type === "app" ? apps.search(project.id, filter) : [];
       return {
         total: found.length,
         total_bytes: found.reduce((sum, file) => sum + file.size_bytes, 0),
         files: found.slice(0, limit ?? DEFAULT_LIST_LIMIT).map((file) => fileEntry(project.id, file)),
+        ...(foundApps.length > 0 && {
+          total_apps: foundApps.length,
+          apps: foundApps.slice(0, limit ?? DEFAULT_LIST_LIMIT).map((app) => ({
+            id: app.id,
+            path: app.path,
+            description: app.description,
+            version: app.version,
+            size_bytes: app.size_bytes,
+            used_by: { pages: app.used_by.pages, tasks: app.used_by.tasks },
+            url: appLink(app.id),
+          })),
+        }),
       };
+    },
+
+    async add_app(input) {
+      const parsed = AddAppSchema.parse(input);
+      gateEditByProject(parsed.project);
+      const project = tasks.ensureProject(parsed.project);
+      const given = appFiles(parsed.files);
+      const app = db.transaction(() =>
+        apps.add(project.id, {
+          name: parsed.name,
+          description: parsed.description,
+          folder_id: projectFiles.folderAt(project.id, parsed.folder ?? "", { create: true }),
+          files: given,
+        }),
+      )();
+      return appResult(app);
+    },
+
+    async read_app(input) {
+      const { id, path: file, version, line_start, line_end } = ReadAppSchema.parse(input);
+      const row = requireApp(id, gateReadByProject);
+      const at = version ?? row.version;
+      if (file === undefined) {
+        const { name, description, folder, versions, used_in } = apps.info(id);
+        const project = projectFiles.getProject(row.project_id)?.name ?? "";
+        return { id, name, project, folder, description, version: at, url: appLink(id), files: apps.files(id, at), versions, used_in };
+      }
+      const content = apps.contents(id, at).get(file);
+      if (!content) throw new Error(`${file} is not in version ${at} of app ${id}`);
+      const text = textOf(content);
+      if (text === null) throw new Error(`${file} is not text (${content.length} bytes)`);
+      const lines = text.split("\n");
+      const start = Math.min(line_start ?? 1, lines.length);
+      const end = Math.min(line_end ?? lines.length, lines.length);
+      return {
+        id,
+        path: file,
+        version: at,
+        total_lines: lines.length,
+        line_start: start,
+        line_end: end,
+        content: lines.slice(start - 1, end).join("\n"),
+      };
+    },
+
+    async edit_app(input) {
+      const { id, folder, write, ...change } = EditAppSchema.parse(input);
+      const row = requireApp(id, gateEditByProject);
+      const given = write && appFiles(write);
+      const app = db.transaction(() =>
+        apps.edit(id, {
+          ...change,
+          write: given,
+          folder_id: folder === undefined ? undefined : projectFiles.folderAt(row.project_id, folder, { create: true }),
+        }),
+      )();
+      return appResult(app);
     },
 
     async edit_file(input) {

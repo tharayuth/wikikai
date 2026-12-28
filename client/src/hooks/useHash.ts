@@ -47,6 +47,8 @@ export interface CalendarLocation {
   folderId: number | null;
   /** `file=<id>`: the file open over the Files tab. */
   fileId: number | null;
+  /** `app=<id>`: the app open over the Files tab. */
+  appId: number | null;
 }
 
 const PROJECT_VIEW_KINDS: readonly ProjectViewKind[] = ["calendar", "board", "list", "gantt", "notes", "files"];
@@ -131,6 +133,7 @@ export function parseCalendar(search: string): CalendarLocation | null {
     noteId: id("note"),
     folderId: id("folder"),
     fileId: id("file"),
+    appId: id("app"),
   };
 }
 
@@ -159,6 +162,7 @@ export function withoutCalendar(search: string): string {
   params.delete("note");
   params.delete("folder");
   params.delete("file");
+  params.delete("app");
   return toSearch(params);
 }
 
@@ -169,6 +173,7 @@ export function buildProjectViewSearch(search: string, view: ProjectViewKind): s
   params.delete("note");
   params.delete("folder");
   params.delete("file");
+  params.delete("app");
   if (view === "calendar") params.delete("view");
   else params.set("view", view);
   return toSearch(params);
@@ -194,17 +199,24 @@ export function buildNoteSearch(search: string, noteId: number | null): string {
 export function buildFolderSearch(search: string, folderId: number | null): string {
   const params = new URLSearchParams(search);
   params.delete("file");
+  params.delete("app");
   if (folderId == null) params.delete("folder");
   else params.set("folder", String(folderId));
   return toSearch(params);
 }
 
-/** Open a file, or close it with null. */
-export function buildFileSearch(search: string, fileId: number | null): string {
+/** Open a file or an app, or with null close whichever is open. */
+export function buildFileSearch(search: string, fileId: number | null, kind: "file" | "app" = "file"): string {
   const params = new URLSearchParams(search);
-  if (fileId == null) params.delete("file");
-  else params.set("file", String(fileId));
+  params.delete("file");
+  params.delete("app");
+  if (fileId != null) params.set(kind, String(fileId));
   return toSearch(params);
+}
+
+/** An app on its project's Files tab, from anywhere. Keeps `?projects=`. */
+export function buildAppLink(search: string, projectId: number, appId: number): string {
+  return buildFileSearch(buildProjectLink(search, projectId, "files"), appId, "app");
 }
 
 /** Show one module, or with null let the view choose. */

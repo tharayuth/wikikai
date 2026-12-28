@@ -30,6 +30,8 @@ export default defineConfig({
       "/chart": { target: API_TARGET, changeOrigin: true },
       "/img": { target: API_TARGET, changeOrigin: true },
       "/file": { target: API_TARGET, changeOrigin: true },
+      "/app/": { target: API_TARGET, changeOrigin: true },
+      "/app-lib": { target: API_TARGET, changeOrigin: true },
     },
   },
 });

@@ -236,6 +236,8 @@ function describeTarget(entry: ActivityLogEntry): string {
       return `note "${entry.task_title ?? "?"}"`;
     case "milestone":
       return `milestone "${entry.task_title ?? "?"}"`;
+    case "app":
+      return `app "${entry.task_title ?? "?"}"`;
     case "file":
       // An upload that named no project has no path to show.
       return entry.task_title ? `file "${entry.task_title}"` : "file";

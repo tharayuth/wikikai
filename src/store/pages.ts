@@ -13,6 +13,7 @@ import { DEFAULT_PARAMS, type SearchParams } from "./search/params.js";
 import { fuse, selectTerms, type TermHits } from "./search/rank.js";
 import { buildExcerpt } from "./search/snippet.js";
 import { SearchStats, quote } from "./search/stats.js";
+import { carryApps, placeAppFiles, savePageApps, setAppOrigins } from "./appPlacement.js";
 import { carryPageFiles, repairProjectFiles, savePageAssets } from "./filePlacement.js";
 import { planTerms } from "./search/terms.js";
 
@@ -382,7 +383,7 @@ export class PageStore {
 
   /** `searchParams` is injectable so `scripts/eval-search.ts` can sweep values
    *  against the real corpus — the defaults are measurements, not opinions. */
-  /** Origins (scheme + host) whose `/img/` and `/file/` links are this
+  /** Origins (scheme + host) whose `/img/`, `/file/` and `/app/` links are this
    *  server's own — rewritten to plain paths on every write. */
   private assetOrigins: string[] = [];
 
@@ -390,6 +391,7 @@ export class PageStore {
     this.assetOrigins = origins
       .map((o) => o.trim().replace(/\/+$/, ""))
       .filter((o) => /^https?:\/\/[^/]+$/i.test(o));
+    setAppOrigins(this.db, this.assetOrigins);
   }
 
   constructor(
@@ -1409,6 +1411,7 @@ export class PageStore {
       "html-embed",
       "images",
       "file",
+      "app",
       "secret",
       "md",
       "markdown",
@@ -2642,7 +2645,9 @@ export class PageStore {
         )
         .run(fromKid, meta.position);
 
+      const apps = carryApps(this.db, { pageId }, fromProject);
       carryPageFiles(this.db, pageId, { project: fromProject, knowledgeId: fromKid });
+      placeAppFiles(this.db, apps);
 
       // FTS rowid is the page id and the content is unchanged, so the
       // pages_fts row needs no update — the knowledge_id it joins to lives in
@@ -3403,6 +3408,7 @@ export class PageStore {
       .prepare(`INSERT INTO pages_fts(rowid, content, title, keywords) VALUES (?, ?, ?, ?)`)
       .run(pageId, content, title, (keywords ?? []).join(" "));
     savePageAssets(this.db, pageId, content);
+    savePageApps(this.db, pageId, content);
   }
 
   /** Maximum number of revision snapshots kept per page. Any older rows are
@@ -3882,17 +3888,20 @@ function slugify(text: string): string {
 }
 
 /**
- * Rewrite `https://<own host>/img/…` and `/file/…` links to plain paths.
+ * Rewrite `https://<own host>/img/…`, `/file/…` and `/app/<id>` links to plain paths.
  * Page content must not carry the server's domain: it would break the day
  * the site moves, and dev (a copy of production) would link to production.
  * Both schemes are matched, since a proxy may sit in front of either.
- * External hosts are left alone.
+ * External hosts are left alone, and so is an app's address standing in the text by
+ * itself: it is a link only as long as it is whole.
  */
 export function relativizeAssetUrls(content: string, origins: string[]): string {
   let out = content;
   for (const origin of origins) {
     const host = origin.replace(/^https?:\/\//i, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    out = out.replace(new RegExp(`https?://${host}(?=/(?:img|file)/[a-f0-9]{64}\\.)`, "gi"), "");
+    out = out
+      .replace(new RegExp(`https?://${host}(?=/(?:img|file)/[a-f0-9]{64}\\.)`, "gi"), "")
+      .replace(new RegExp(`(?<=[("'=])https?://${host}(?=/app/\\d)`, "gi"), "");
   }
   return out;
 }

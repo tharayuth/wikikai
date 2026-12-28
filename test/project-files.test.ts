@@ -206,7 +206,7 @@ describe("ProjectFileStore", () => {
       expect(() => store.remove(file.id)).toThrow(/used in/);
       const other = put("y").file;
       docWith("b", "Secret plan", other.src);
-      expect(store.info(other.id).used_in).toEqual({ pages: [], tasks: [] });
+      expect(store.info(other.id).used_in).toEqual({ pages: [], tasks: [], apps: [] });
       store.remove(other.id);
       expect(store.get(other.id)).toBeNull();
     });

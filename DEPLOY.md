@@ -26,6 +26,7 @@ Restart Claude Code after editing settings.json — it picks up MCP servers on l
 ```bash
 PATH=$HOME/.nvm/versions/node/v25.6.1/bin:$PATH npm run build
 # → produces dist/ (server, compiled TS) + client/dist/ (static SPA)
+#   + app-lib/ (the libraries apps can import)
 ```
 
 Run with:
@@ -145,6 +146,9 @@ An editor can turn on a per-document **public read-only share link** from the
   a page id from any other document 404s. No mutations, no other docs.
 - It exposes that document's content **and its `/img` images** to anyone with
   the link (the link is a capability — treat it like a secret URL).
+- Apps shown in the document run for them too, and the link of a running app
+  (`/app/<id>/<key>/`) keeps showing that version after sharing is turned off.
+  Each version has its own random key, so later versions stay out of reach.
 - Revocable: "Regenerate" issues a new token (old link dies instantly); turning
   sharing off makes the link 404. Enabling/rotating/disabling requires edit
   access to the document's project.

@@ -7,6 +7,9 @@ import {
   AddFileSchema,
   EditFileSchema,
   ListFilesSchema,
+  AddAppSchema,
+  ReadAppSchema,
+  EditAppSchema,
   AddImageSchema,
   AddKnowledgeSchema,
   AddLinesSchema,
@@ -637,7 +640,7 @@ export function createMcpServer(
     {
       title: "List project files",
       description:
-        "A project's Files: what its pages and tasks use, plus files kept on their own. Returns `total` and `total_bytes` of all matches, and per file `id`, `path`, `type`, `size_bytes`, `src` and `used_by` (page and task ids).",
+        "A project's Files: what its pages and tasks use, plus files kept on their own, and its `apps`. Returns `total` and `total_bytes` of all matching files, and per file `id`, `path`, `type`, `size_bytes`, `src` and `used_by` (page, task and app ids).",
       inputSchema: shapeOf(ListFilesSchema),
     },
     async (input) => jsonContent(await handlers.list_files(input)),
@@ -652,6 +655,39 @@ export function createMcpServer(
       inputSchema: shapeOf(EditFileSchema),
     },
     async (input) => jsonContent(await handlers.edit_file(input)),
+  );
+
+  // ─── Apps ───
+  server.registerTool(
+    "add_app",
+    {
+      title: "Add app",
+      description:
+        "Publish a small web app (HTML with its scripts, styles and data) at a fixed link: a mockup, an interactive explanation, an infographic. Read get_example `app` first: built-in libraries (React, React Flow, ECharts, D3, Mermaid, Tailwind), JSX, and what the sandbox blocks (storage, WikiKai data). Paste the returned `fence` into a page to show it there. Fix whatever `problems` lists; it checks syntax and links, not behaviour. To change an app use edit_app, which keeps its link.",
+      inputSchema: shapeOf(AddAppSchema),
+    },
+    async (input) => jsonContent(await handlers.add_app(input)),
+  );
+
+  server.registerTool(
+    "read_app",
+    {
+      title: "Read app",
+      description: "An app's file list and versions, or the text of one file. Find apps with list_files.",
+      inputSchema: shapeOf(ReadAppSchema),
+    },
+    async (input) => jsonContent(await handlers.read_app(input)),
+  );
+
+  server.registerTool(
+    "edit_app",
+    {
+      title: "Edit app",
+      description:
+        "Change an app. All file changes in a call make one new version, shown at the same link and in every page that has it; the last 50 can be restored. Prefer `replace` over writing a file again. Returns the same as add_app. No delete.",
+      inputSchema: shapeOf(EditAppSchema),
+    },
+    async (input) => jsonContent(await handlers.edit_app(input)),
   );
 
   server.registerTool(

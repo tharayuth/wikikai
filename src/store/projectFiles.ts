@@ -2,6 +2,7 @@ import type { ActivityAction, ActivityLogStore } from "./activityLog.js";
 import type { Db } from "./db.js";
 import { getCallContext } from "../lib/callContext.js";
 import { emitEvent } from "../lib/events.js";
+import { appUses } from "./appPlacement.js";
 import {
   DOCUMENTS_FOLDER,
   FILE_NAME_MAX,
@@ -25,8 +26,8 @@ import {
  * files on purpose. What happens by itself (saving a page, moving a document)
  * is in filePlacement.ts.
  *
- * - A file one of the project's documents or tasks uses cannot be deleted, nor
- *   can a folder holding one. Use in another project is never mentioned: that
+ * - A file one of the project's documents, apps or tasks uses cannot be deleted,
+ *   nor can a folder holding one. Use in another project is never mentioned: that
  *   project has its own entry, which keeps the bytes.
  * - Deleting removes the entry. The bytes go through the ordinary cleanup once
  *   no project holds them (orphanGc.ts).
@@ -58,8 +59,8 @@ export interface ProjectFile {
   src: string;
   added_by: string | null;
   created_at: string;
-  /** Documents, their pages, and tasks of this project that mention it. */
-  used_by: { documents: number[]; pages: number[]; tasks: number[] };
+  /** Documents, their pages, tasks and apps of this project that mention it. */
+  used_by: { documents: number[]; pages: number[]; tasks: number[]; apps: number[] };
 }
 
 export interface FileTotals {
@@ -88,7 +89,7 @@ export interface ProjectFileInfo extends ProjectFile {
   path: string;
   /** Where the bytes are, relative to the data directory. */
   storage_path: string;
-  used_in: { pages: FilePageUse[]; tasks: { id: number; title: string }[] };
+  used_in: { pages: FilePageUse[]; tasks: { id: number; title: string }[]; apps: { id: number; name: string }[] };
 }
 
 /** What a route needs to serve a file. */
@@ -200,10 +201,13 @@ export class ProjectFileStore {
     return row ?? null;
   }
 
-  /** Per project, how many files it holds. A project with none has no entry. */
+  /** Per project, how many files and apps it holds. A project with none has no entry. */
   counts(): Map<number, number> {
     const rows = this.db
-      .prepare(`SELECT project_id, COUNT(*) AS count FROM project_files GROUP BY project_id`)
+      .prepare(
+        `SELECT project_id, COUNT(*) AS count
+         FROM (SELECT project_id FROM project_files UNION ALL SELECT project_id FROM apps) GROUP BY project_id`,
+      )
       .all() as { project_id: number; count: number }[];
     return new Map(rows.map((r) => [r.project_id, r.count]));
   }
@@ -249,6 +253,7 @@ export class ProjectFileStore {
         documents: [...new Set(used.pages.map((p) => p.knowledge_id))],
         pages: used.pages.map((p) => p.page_id),
         tasks: used.tasks.map((t) => t.id),
+        apps: used.apps.map((a) => a.id),
       }),
       project_id: row.project_id,
       path: folder ? `${folder}/${row.name}` : row.name,
@@ -356,7 +361,7 @@ export class ProjectFileStore {
 
   remove(id: number): void {
     const file = this.info(id);
-    this.assertUnused([file.used_in], `"${file.name}"`);
+    assertUnused([file.used_in], `"${file.name}"`);
     this.db.transaction(() => this.dropEntries([this.requireFile(id)]))();
     this.afterChange(file.project_id, "delete", file.path);
   }
@@ -397,7 +402,7 @@ export class ProjectFileStore {
     return toFolder(this.requireFolder(id));
   }
 
-  /** With everything in it, as long as nothing in it is in use. */
+  /** With everything in it, apps too, as long as nothing in it is in use. */
   removeFolder(id: number): void {
     const folder = this.requireFolder(id);
     this.assertUnlocked(folder);
@@ -410,10 +415,24 @@ export class ProjectFileStore {
            WHERE folder_id IN (SELECT value FROM json_each(?))`,
         )
         .all(ids) as StoredEntry[];
+      const apps = this.db
+        .prepare(`SELECT id FROM apps WHERE folder_id IN (SELECT value FROM json_each(?))`)
+        .pluck()
+        .all(ids) as number[];
       const uses = this.uses(folder.project_id);
-      const used = inside.filter((f) => uses.has(f.hash)).map((f) => this.usedIn(folder.project_id, f.hash));
-      this.assertUnused(used, `the folder "${folder.name}"`);
+      const used = inside
+        .filter((f) => uses.has(f.hash))
+        .map((f) => this.usedIn(folder.project_id, f.hash))
+        // An app that goes at the same time does not hold on to its pictures.
+        .map((by) => ({ ...by, apps: by.apps.filter((app) => !apps.includes(app.id)) }));
+      const usesOfApps = appUses(this.db, folder.project_id);
+      for (const id of apps) {
+        const by = usesOfApps.get(id);
+        if (by) used.push({ ...by, apps: [] });
+      }
+      assertUnused(used, `the folder "${folder.name}"`);
       this.dropEntries(inside);
+      this.db.prepare(`DELETE FROM apps WHERE id IN (SELECT value FROM json_each(?))`).run(JSON.stringify(apps));
       this.db.prepare(`DELETE FROM file_folders WHERE id = ?`).run(id);
       dropEmptyDocumentsFolder(this.db, folder.project_id);
     })();
@@ -426,8 +445,7 @@ export class ProjectFileStore {
     filter: { folder?: string; type?: FileType; query?: string; unused?: boolean },
   ): (ProjectFile & { path: string })[] {
     const paths = this.folderPaths(projectId);
-    const root = filter.folder === undefined ? null : this.folderAt(projectId, filter.folder, { create: false });
-    const inside = root === null ? null : new Set(this.withDescendants(this.requireFolder(root)).map((f) => f.id));
+    const inside = filter.folder === undefined ? null : this.foldersBelow(projectId, filter.folder);
     const words = filter.query?.trim().toLowerCase() ?? "";
     return this.tree(projectId)
       .files.map((file) => {
@@ -442,6 +460,19 @@ export class ProjectFileStore {
           file.path.toLowerCase().includes(words),
       )
       .sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  /** The folder at `path` and every one below it, or null for the top level. */
+  foldersBelow(projectId: number, path: string): Set<number> | null {
+    const root = this.folderAt(projectId, path, { create: false });
+    return root === null ? null : new Set(this.withDescendants(this.requireFolder(root)).map((f) => f.id));
+  }
+
+  /** Apps go anywhere but in the folders that follow documents, which come and go. */
+  assertHoldsApps(projectId: number, folderId: number | null): void {
+    if (folderId === null) return;
+    const folder = this.folderOf(projectId, folderId);
+    if (folder.role !== null) throw new FileConflictError(`"${folder.name}" follows the project's documents, so it takes no apps`);
   }
 
   /** The folder at a path such as `payment/slips`; null is the top level. With
@@ -565,18 +596,6 @@ export class ProjectFileStore {
     }
   }
 
-  private assertUnused(uses: ProjectFileInfo["used_in"][], what: string): void {
-    const places = new Set<string>();
-    for (const use of uses) {
-      for (const p of use.pages) places.add(`&${p.knowledge_id} ${p.knowledge_title}`);
-      for (const t of use.tasks) places.add(`T${t.id} ${t.title}`);
-    }
-    if (places.size === 0) return;
-    const shown = [...places].slice(0, 5).join(", ");
-    const more = places.size > 5 ? ` and ${places.size - 5} more` : "";
-    throw new FileConflictError(`cannot delete ${what}: used in ${shown}${more}`);
-  }
-
   private usedIn(projectId: number, hash: string): ProjectFileInfo["used_in"] {
     const pages = this.db
       .prepare(
@@ -593,7 +612,13 @@ export class ProjectFileStore {
     const tasks = this.tasksWithFiles(projectId)
       .filter((t) => t.hashes.has(hash))
       .map(({ id, title }) => ({ id, title }));
-    return { pages: pages.map((p) => ({ ...p, archived: p.archived === 1 })), tasks };
+    const apps = this.db
+      .prepare(
+        `SELECT a.id, a.name FROM app_assets s JOIN apps a ON a.id = s.app_id
+         WHERE a.project_id = ? AND s.hash = ? GROUP BY a.id ORDER BY a.id`,
+      )
+      .all(projectId, hash) as { id: number; name: string }[];
+    return { pages: pages.map((p) => ({ ...p, archived: p.archived === 1 })), tasks, apps };
   }
 
   private tasksWithFiles(projectId: number): { id: number; title: string; hashes: Set<string> }[] {
@@ -616,7 +641,7 @@ export class ProjectFileStore {
   private uses(projectId: number): Map<string, ProjectFile["used_by"]> {
     const out = new Map<string, ProjectFile["used_by"]>();
     const of = (hash: string): ProjectFile["used_by"] => {
-      const known = out.get(hash) ?? { documents: [], pages: [], tasks: [] };
+      const known = out.get(hash) ?? { documents: [], pages: [], tasks: [], apps: [] };
       out.set(hash, known);
       return known;
     };
@@ -637,6 +662,10 @@ export class ProjectFileStore {
     for (const task of this.tasksWithFiles(projectId)) {
       for (const hash of task.hashes) of(hash).tasks.push(task.id);
     }
+    const apps = this.db
+      .prepare(`SELECT DISTINCT s.hash, a.id FROM app_assets s JOIN apps a ON a.id = s.app_id WHERE a.project_id = ? ORDER BY a.id`)
+      .all(projectId) as { hash: string; id: number }[];
+    for (const app of apps) of(app.hash).apps.push(app.id);
     return out;
   }
 
@@ -650,6 +679,20 @@ export class ProjectFileStore {
     }
     emitEvent({ type: "file-changed", project_id: projectId });
   }
+}
+
+/** Refuse to delete `what` while something uses it, and say what does. */
+export function assertUnused(uses: ProjectFileInfo["used_in"][], what: string): void {
+  const places = new Set<string>();
+  for (const use of uses) {
+    for (const p of use.pages) places.add(`&${p.knowledge_id} ${p.knowledge_title}`);
+    for (const a of use.apps) places.add(`the app "${a.name}"`);
+    for (const t of use.tasks) places.add(`T${t.id} ${t.title}`);
+  }
+  if (places.size === 0) return;
+  const shown = [...places].slice(0, 5);
+  const more = places.size > 5 ? ` and ${places.size - 5} more` : "";
+  throw new FileConflictError(`cannot delete ${what}: used in ${shown.join(", ")}${more}`);
 }
 
 function toFolder(row: FolderDbRow): FileFolder {
@@ -678,12 +721,13 @@ function toFile(row: FileDbRow, used: ProjectFile["used_by"] | undefined): Proje
     src: `/${row.kind === "image" ? "img" : "file"}/${row.hash}.${ext}`,
     added_by: row.added_by,
     created_at: row.created_at,
-    used_by: used ?? { documents: [], pages: [], tasks: [] },
+    used_by: used ?? { documents: [], pages: [], tasks: [], apps: [] },
   };
 }
 
 export function isUnused(file: Pick<ProjectFile, "used_by">): boolean {
-  return file.used_by.documents.length + file.used_by.tasks.length === 0;
+  const { documents, tasks, apps } = file.used_by;
+  return documents.length + tasks.length + apps.length === 0;
 }
 
 function totalsOf(files: ProjectFile[]): FileTotals {

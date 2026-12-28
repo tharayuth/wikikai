@@ -9,6 +9,7 @@ import { bucketEvents, projectCalendar, type CalendarEvent } from "../src/store/
 import { calendarIconState, filterDays, isOverdue, monthGrid, shiftMonth, summarizeTasks, tasksByDate } from "../client/src/lib/calendarGrid.js";
 import {
   buildCalendarSearch,
+  buildAppLink,
   buildFileSearch,
   buildFolderSearch,
   buildProjectViewSearch,
@@ -171,7 +172,7 @@ describe("calendar grid + URL helpers", () => {
   it("round-trips the calendar query and keeps other params", () => {
     const q = buildCalendarSearch("?projects=1,2", 7, "2026-09");
     expect(q).toBe("?projects=1,2&calendar=7&month=2026-09");
-    expect(parseCalendar(q)).toEqual({ projectId: 7, month: "2026-09", view: "calendar", taskId: null, moduleId: null, noteId: null, folderId: null, fileId: null });
+    expect(parseCalendar(q)).toEqual({ projectId: 7, month: "2026-09", view: "calendar", taskId: null, moduleId: null, noteId: null, folderId: null, fileId: null, appId: null });
     expect(parseCalendar("?calendar=7&month=2026-13")).toEqual({
       projectId: 7,
       month: null,
@@ -181,6 +182,7 @@ describe("calendar grid + URL helpers", () => {
       noteId: null,
       folderId: null,
       fileId: null,
+      appId: null,
     });
     expect(parseCalendar("?projects=1")).toBeNull();
     expect(withoutCalendar(q)).toBe("?projects=1,2");
@@ -219,6 +221,12 @@ describe("calendar grid + URL helpers", () => {
     expect(parseCalendar("?calendar=7&view=files&folder=x&file=-1")).toMatchObject({ folderId: null, fileId: null });
     expect(buildFileSearch(at, 9)).toBe(`${at}&file=9`);
     expect(buildFileSearch(`${at}&file=9`, null)).toBe(at);
+    // One at a time: opening an app closes the file, and the other way round.
+    expect(buildFileSearch(`${at}&file=9`, 4, "app")).toBe(`${at}&app=4`);
+    expect(buildFileSearch(`${at}&app=4`, 9)).toBe(`${at}&file=9`);
+    expect(buildFileSearch(`${at}&app=4`, null)).toBe(at);
+    expect(parseCalendar(`${at}&app=4`)).toMatchObject({ view: "files", folderId: 3, fileId: null, appId: 4 });
+    expect(buildAppLink("?projects=1,2&calendar=9&view=notes&note=3", 7, 4)).toBe("?projects=1,2&calendar=7&view=files&app=4");
     expect(buildFolderSearch(`${at}&file=9`, 4)).toBe("?calendar=7&view=files&folder=4");
     expect(buildFolderSearch(at, null)).toBe("?calendar=7&view=files");
     expect(buildProjectViewSearch(`${at}&file=9`, "board")).toBe("?calendar=7&view=board");
