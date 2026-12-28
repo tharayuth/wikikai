@@ -451,8 +451,11 @@ function CardBody({ task, onOpen }: { task: TaskRow; onOpen?: () => void }): JSX
         className="task-card-title"
         aria-label={`T${task.id}: ${task.title}`}
         onClick={onOpen}
-        // Enter here opens the task instead of starting a keyboard drag.
-        onKeyDown={(e) => e.stopPropagation()}
+        // Enter here opens the task instead of starting a keyboard drag. Other keys
+        // pass: the title keeps the focus, and Escape has to reach the open task.
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") e.stopPropagation();
+        }}
       >
         <span className="task-card-id">T{task.id}</span> {task.title}
       </button>
