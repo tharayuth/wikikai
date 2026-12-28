@@ -5176,6 +5176,10 @@ button.ki-id-badge::after {
   .public-scroll {
     overflow-y: auto;
   }
+  /* A document with one page has no list, and must not take its column. */
+  .public-scroll:only-child {
+    grid-column: 1 / -1;
+  }
 }
 /* Signals that a share-view image opens full size on click. The signed-in
    article gets this affordance from its resize wrapper instead. */
